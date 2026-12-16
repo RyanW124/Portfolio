@@ -7,7 +7,9 @@ import path from "node:path";
 const src = path.join(process.cwd(), "node_modules", "onnxruntime-web", "dist");
 const dst = path.join(process.cwd(), "public", "ort");
 fs.mkdirSync(dst, { recursive: true });
-const wanted = (f) => f === "ort.webgpu.min.mjs" || /^ort-wasm-simd-threaded(\.[a-z]+)?\.(mjs|wasm)$/.test(f);
+// ort.webgpu.min.mjs (WebGPU, with its 29 MB jsep/asyncify binaries) for desktops, and the CPU-only
+// ort.wasm.min.mjs (the plain 15 MB binary) for phones.
+const wanted = (f) => f === "ort.webgpu.min.mjs" || f === "ort.wasm.min.mjs" || /^ort-wasm-simd-threaded(\.[a-z]+)?\.(mjs|wasm)$/.test(f);
 let n = 0;
 for (const f of fs.readdirSync(src).filter(wanted)) {
   const from = path.join(src, f), to = path.join(dst, f);

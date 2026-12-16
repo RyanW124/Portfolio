@@ -22,6 +22,8 @@ let manifest: Manifest | null = null;
 let stopRequested = false;
 let forceCpu = false;
 let threadOverride = 0;
+/** A phone or tablet: short on memory. */
+let smallDevice = false;
 
 function post(msg: WorkerOut) {
   ctx.postMessage(msg);
@@ -40,7 +42,9 @@ function wantWebGpu(): Promise<boolean> {
 async function loadOrt(): Promise<Ort> {
   if (ort) return ort;
   const useGpu = await wantWebGpu();
-  const url = new URL("/ort/ort.webgpu.min.mjs", ctx.location.origin).href;
+  // The WebGPU edition always loads a 29 MB WASM binary, even when it runs on the CPU; the
+  // CPU-only edition loads the plain 15 MB one. Phones run on the CPU and are short on memory.
+  const url = new URL(useGpu ? "/ort/ort.webgpu.min.mjs" : "/ort/ort.wasm.min.mjs", ctx.location.origin).href;
   const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url)) as Ort;
   mod.env.wasm.wasmPaths = new URL("/ort/", ctx.location.origin).href;
   // CPU threads only help the WASM backend. On the WebGPU path they would only cost memory: each
@@ -101,6 +105,9 @@ async function createSession(N: number, base: string) {
     session = await o.InferenceSession.create(model, { executionProviders: ["wasm"], logSeverityLevel: 3, externalData });
     backend = "wasm";
   }
+  // The runtime copied the weights into its own memory; on phones drop this 10.7 MB JS copy
+  // (another size re-fetches it from the HTTP cache).
+  if (smallDevice) weightsPromise = null;
   return { cube: prepare(tables), session, backend };
 }
 
@@ -248,6 +255,7 @@ ctx.onmessage = async (e: MessageEvent<WorkerIn>) => {
       // Phones: 8 states per call (about 21 MB at peak instead of 85) keeps the tab's total
       // memory under mobile Safari's limit. Fixed per page, so the input shape stays constant.
       if (msg.small && !loaded.size) CHUNK = 8;
+      smallDevice = Boolean(msg.small);
       const { backend } = await load(msg.N, msg.base);
       post({ type: "ready", N: msg.N, backend, manifest: manifest! });
     } else if (msg.type === "stop") {
