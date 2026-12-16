@@ -1,0 +1,18 @@
+# Files Vercel CLI should not upload. Unlike .gitignore, this does NOT exclude
+# public/Ryan_Wong_Resume.pdf: the résumé stays out of git but ships to Vercel.
+node_modules
+.next
+out
+build
+.git
+.claude
+.impeccable
+certificates
+coverage
+test-results
+playwright-report
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
