@@ -7,6 +7,19 @@ const nextConfig: NextConfig = {
   // Cross-origin isolation lets the cube solver's CPU fallback (onnxruntime-web WASM) use
   // several threads. Safe here because every asset is same-origin (next/font self-hosts the
   // fonts); an embed from another origin would need CORP/CORS headers to keep loading.
+  // The résumé lives in Vercel Blob (store "portfolio-files"), not in git or the deploy, so
+  // deploys from GitHub still serve it. This keeps the short /Ryan_Wong_Resume.pdf address
+  // (site.config `resume`). To update it, re-upload with `vercel blob put ... --force`.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/Ryan_Wong_Resume.pdf",
+          destination: "https://jjefuzfn66yfgovv.public.blob.vercel-storage.com/Ryan_Wong_Resume.pdf",
+        },
+      ],
+    };
+  },
   async headers() {
     return [
       {

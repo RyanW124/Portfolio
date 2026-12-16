@@ -1,5 +1,4 @@
-# Files Vercel CLI should not upload. Unlike .gitignore, this does NOT exclude
-# public/Ryan_Wong_Resume.pdf: the résumé stays out of git but ships to Vercel.
+# Files Vercel CLI should not upload.
 node_modules
 .next
 out
@@ -16,3 +15,6 @@ playwright-report
 .env
 .env.*
 !.env.example
+# The résumé is served from Vercel Blob (see next.config.ts), so CLI deploys
+# match deploys from GitHub, which never have the local copy.
+public/Ryan_Wong_Resume.pdf
