@@ -125,7 +125,26 @@ function runExclusive<T>(job: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function scorerFor(cube: Cube, session: Session) {
+/**
+ * Lets queued messages (a Stop) run. On the WASM backend `session.run` computes synchronously, so
+ * without this the worker never reads a Stop until the whole search is over. A MessageChannel
+ * task, unlike setTimeout, has no minimum delay, so the WebGPU path does not slow down.
+ */
+const yieldChannel = new MessageChannel();
+const yieldWaiters: (() => void)[] = [];
+yieldChannel.port1.onmessage = () => yieldWaiters.shift()?.();
+function yieldToEvents(): Promise<void> {
+  return new Promise((resolve) => {
+    yieldWaiters.push(resolve);
+    yieldChannel.port2.postMessage(0);
+  });
+}
+
+/** Thrown out of a search's scorer when Stop arrives mid-step. */
+const STOPPED = Symbol("stopped");
+
+/** `stoppable`: check for Stop after every network call (searches only, not one-off readings). */
+function scorerFor(cube: Cube, session: Session, stoppable = false) {
   const o = ort!;
   const S = cube.nStickers, D = cube.nDepths, A = cube.nMoves;
   const chunkStates = new Uint8Array(CHUNK * S), chunkParity = new Uint8Array(CHUNK * D);
@@ -146,6 +165,10 @@ function scorerFor(cube: Cube, session: Session) {
       value.set((out.value.data as Float32Array).subarray(0, n), start);
       out.logits.dispose();
       out.value.dispose();
+      if (stoppable) {
+        await yieldToEvents();
+        if (stopRequested) throw STOPPED;
+      }
     }
     return { logits, value };
   });
@@ -234,15 +257,23 @@ ctx.onmessage = async (e: MessageEvent<WorkerIn>) => {
       const { cube, session, backend } = await load(msg.N, msg.base);
       const { s: start, p: startParity } = startOf(cube, msg.start, msg.scramble);
       const t0 = performance.now();
-      const res = await beamSearch(cube, start, startParity, scorerFor(cube, session), {
+      let lastStep = 0, lastScored = 0;
+      const res = await beamSearch(cube, start, startParity, scorerFor(cube, session, true), {
         beam: msg.beam,
         maxSteps: msg.maxSteps,
         shouldStop: () => stopRequested,
-        onStep: (info) => post({ type: "progress", id: msg.id, ...info, seconds: (performance.now() - t0) / 1000 }),
+        onStep: (info) => {
+          lastStep = info.step;
+          lastScored = info.scored;
+          post({ type: "progress", id: msg.id, ...info, seconds: (performance.now() - t0) / 1000 });
+        },
         onLayer: (layer) =>
           ctx.postMessage({ type: "layer", id: msg.id, layer } satisfies WorkerOut, [
             layer.scoredValues.buffer, layer.parent.buffer, layer.action.buffer, layer.score.buffer,
           ]),
+      }).catch((err) => {
+        if (err === STOPPED) return { solved: false, moves: [], steps: lastStep, scored: lastScored, stopped: true };
+        throw err;
       });
       const seconds = (performance.now() - t0) / 1000;
       const trace = res.solved ? await evaluatePath(cube, session, msg.start, msg.scramble, res.moves) : null;
