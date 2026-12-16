@@ -37,7 +37,7 @@ export const site = {
    * GitHub repository that holds this site. Projects without their own `github:`
    * link point at their source here. Leave empty to show no fallback link.
    */
-  sourceRepo: "",
+  sourceRepo: "https://github.com/RyanW124/Portfolio",
   sourceBranch: "main",
   url: "https://example.com",
 };
