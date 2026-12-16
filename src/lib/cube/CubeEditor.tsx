@@ -4,11 +4,14 @@
  * colours make a cube that can be solved. Tap or drag across stickers to paint them.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { KitButton } from "@/components/demo/controls";
 import { Icon } from "@/components/Icon";
 import { FACE_COLOURS, FACE_NAMES } from "./CubeView";
 import type { Cube } from "./sim";
-import { FACE_LETTERS, NET_CELL, netLayout, validate } from "./state";
+import { CubeScanner, samplesToStickers } from "./CubeScanner";
+import { classify, type RGB } from "./scan";
+import { FACE_LETTERS, NET_CELL, netLayout, repairSwap, validate } from "./state";
 
 /** A sticker that has not been painted yet. */
 export const UNSET = 6;
@@ -31,6 +34,12 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
   const [draft, setDraft] = useState(() => Uint8Array.from(initial));
   const [brush, setBrush] = useState(2); // white
   const painting = useRef(false);
+  const [scanning, setScanning] = useState(false);
+  const [canScan, setCanScan] = useState(false);
+  useEffect(() => setCanScan(!!navigator.mediaDevices?.getUserMedia), []);
+  /** Stickers the last scan was least sure about (outlined until repainted), and a note on it. */
+  const [uncertain, setUncertain] = useState<Set<number>>(new Set());
+  const [scanNote, setScanNote] = useState("");
 
   // Phones: the demo's plot is too short for tappable stickers, so the editor takes the screen.
   const [phone, setPhone] = useState(false);
@@ -63,6 +72,7 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
   const flagged = new Set(check && !check.ok ? check.stickers : []);
 
   const paint = (i: number) => {
+    if (uncertain.has(i)) setUncertain((u) => new Set([...u].filter((x) => x !== i)));
     setDraft((d) => {
       if (d[i] === brush) return d;
       const next = Uint8Array.from(d);
@@ -78,6 +88,34 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
     setDraft(next);
   };
 
+  /** Classifies a finished scan, repairs a single misread pair if that makes a valid cube. */
+  const onScanned = (samples: Record<number, RGB[]>) => {
+    setScanning(false);
+    const stickers = samplesToStickers(samples, layout, N);
+    const centres = N % 2 === 1 ? [0, 1, 2, 3, 4, 5].map((f) => f * per + (per - 1) / 2) : [];
+    const { colours, margin } = classify(stickers, N, centres);
+    let state = colours;
+    const outline = new Set<number>();
+    let note = "Scanned. Check the colours against your cube and tap any sticker to fix it.";
+    if (!validate(cube, colours).ok) {
+      const fixed = repairSwap(cube, colours, margin);
+      if (fixed) {
+        state = fixed.state;
+        fixed.swapped.forEach((i) => outline.add(i));
+        note = "Scanned. Two stickers were read ambiguously and corrected so the cube is valid: check the outlined ones.";
+      } else note = "Scanned, but some stickers were misread. Fix the outlined ones and any that differ from your cube.";
+    }
+    // Also outline the least certain reads (a margin under 8 is a near tie in colour space).
+    Array.from(margin, (m, i) => ({ m, i }))
+      .filter((e) => e.m < 8)
+      .sort((a, b) => a.m - b.m)
+      .slice(0, 4)
+      .forEach((e) => outline.add(e.i));
+    setDraft(Uint8Array.from(state));
+    setUncertain(outline);
+    setScanNote(note);
+  };
+
   useEffect(() => {
     const stop = () => (painting.current = false);
     window.addEventListener("pointerup", stop);
@@ -91,7 +129,9 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
   const message = unset
     ? `${unset} sticker${unset === 1 ? "" : "s"} left to fill in.`
     : check?.ok
-      ? "These colours make a real cube. Use it, then press Solve."
+      ? scanNote && uncertain.size
+        ? scanNote
+        : "These colours make a real cube. Use it, then press Solve."
       : check?.message;
 
   const small =
@@ -134,6 +174,9 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
 
   const startOver = (
     <>
+      {canScan && (
+        <button type="button" className={small} onClick={() => setScanning(true)}>Scan cube</button>
+      )}
       <button type="button" className={small} onClick={blank}>Start blank</button>
       <button type="button" className={small} onClick={() => setDraft(Uint8Array.from(cube.solved))}>Solved</button>
     </>
@@ -190,7 +233,10 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
                   paint(i);
                 }
               }}
-              className={["rounded-[3px] outline-offset-1", flagged.has(i) ? "z-10 outline-[3px] outline-cobalt outline-solid" : ""].join(" ")}
+              className={[
+                "rounded-[3px] outline-offset-1",
+                flagged.has(i) ? "z-10 outline-[3px] outline-cobalt outline-solid" : uncertain.has(i) ? "z-10 outline-[3px] outline-ink outline-dashed" : "",
+              ].join(" ")}
               style={{
                 gridColumnStart: col + 1,
                 gridRowStart: row + 1,
@@ -233,6 +279,8 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
     </div>
   );
 
+  const scanner = scanning ? createPortal(<CubeScanner N={N} onDone={onScanned} onCancel={() => setScanning(false)} />, document.body) : null;
+
   if (phone)
     return (
       <div className="fixed inset-0 z-50 flex flex-col gap-3 overflow-hidden bg-paper p-4" role="dialog" aria-modal="true" aria-label="Enter your cube">
@@ -241,9 +289,10 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
         {net(false)}
         {status()}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-1.5">{startOver}</div>
+          <div className="flex flex-wrap gap-1.5">{startOver}</div>
           <div className="flex gap-1.5">{actions}</div>
         </div>
+        {scanner}
       </div>
     );
 
@@ -253,6 +302,7 @@ export function CubeEditor({ cube, initial, onUse, onCancel }: Props) {
           the start-over buttons and the live check. */}
       {net(true)}
       <div className="flex justify-end gap-1.5">{actions}</div>
+      {scanner}
     </div>
   );
 }

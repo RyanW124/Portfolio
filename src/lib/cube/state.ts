@@ -282,3 +282,26 @@ export function validate(c: Cube, state: Uint8Array): Check {
     return { ok: false, message: "Two pieces are swapped: re-check the stickers (a real cube can't be in this state).", stickers: [] };
   return { ok: true };
 }
+
+/**
+ * Fixes a scan that is one colour swap away from a valid cube. A misread sticker usually swaps
+ * colours with another (the classifier keeps every colour at N^2 stickers), so this tries swapping
+ * pairs among the `k` least certain stickers, least certain first, and returns the first state that
+ * validates, or null.
+ */
+export function repairSwap(c: Cube, colours: Uint8Array, margin: ArrayLike<number>, k = 12): { state: Uint8Array; swapped: [number, number] } | null {
+  const order = Array.from({ length: colours.length }, (_, i) => i).sort((a, b) => margin[a] - margin[b]).slice(0, k);
+  const pairs: [number, number, number][] = [];
+  for (let x = 0; x < order.length; x++)
+    for (let y = x + 1; y < order.length; y++) {
+      const i = order[x], j = order[y];
+      if (colours[i] !== colours[j]) pairs.push([i, j, margin[i] + margin[j]]);
+    }
+  pairs.sort((a, b) => a[2] - b[2]);
+  for (const [i, j] of pairs) {
+    const t = Uint8Array.from(colours);
+    [t[i], t[j]] = [t[j], t[i]];
+    if (validate(c, t).ok) return { state: t, swapped: [i, j] };
+  }
+  return null;
+}
