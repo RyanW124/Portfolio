@@ -95,6 +95,55 @@
     border-radius: var(--radius-kit);
   }
 
+  /*
+   * The selected experiment tab, drawn as a folder tab growing out of the card's
+   * bottom edge. It sits above the card's bottom border (hiding it over the tab),
+   * and on each side a curved join (a quarter-circle ink arc) carries the card's
+   * border down into the tab's side border. A side that lines up with the card's
+   * own edge gets no join: --tab-bg is the tab's fill colour.
+   */
+  @media (width >= 40rem) {
+    .folder-tab {
+      --join: 12px;
+      position: relative;
+      z-index: 1;
+    }
+    .folder-tab::before,
+    .folder-tab::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      /* 1px wider than the join so it overlaps the tab and leaves no seam. */
+      width: calc(var(--join) + var(--border-width-ink) + 1px);
+      height: calc(var(--join) + var(--border-width-ink));
+      pointer-events: none;
+    }
+    .folder-tab::before {
+      right: calc(100% - 1px);
+      background: radial-gradient(
+        circle at 0 100%,
+        transparent var(--join),
+        var(--color-ink) var(--join),
+        var(--color-ink) calc(var(--join) + var(--border-width-ink)),
+        var(--tab-bg) calc(var(--join) + var(--border-width-ink))
+      );
+    }
+    .folder-tab::after {
+      left: calc(100% - 1px);
+      background: radial-gradient(
+        circle at 100% 100%,
+        transparent var(--join),
+        var(--color-ink) var(--join),
+        var(--color-ink) calc(var(--join) + var(--border-width-ink)),
+        var(--tab-bg) calc(var(--join) + var(--border-width-ink))
+      );
+    }
+    .folder-tab[data-edge~="start"]::before,
+    .folder-tab[data-edge~="end"]::after {
+      content: none;
+    }
+  }
+
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;

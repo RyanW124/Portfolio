@@ -97,11 +97,12 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
               tabIndex={on ? 0 : -1}
               onClick={() => setIdx(i)}
               onKeyDown={(ev) => onKey(ev, i)}
-              style={{ background: xc.bg, color: xc.on }}
+              style={{ background: xc.bg, color: xc.on, "--tab-bg": xc.bg } as React.CSSProperties}
+              data-edge={[i === 0 && "start", i === experiments.length - 1 && "end"].filter(Boolean).join(" ") || undefined}
               className={[
                 "flex items-start gap-2.5 rounded-[var(--radius-kit)] border-[3px] border-ink px-3 py-3 text-left transition-[padding,margin] duration-200 ease-[var(--ease-out-expo)] sm:min-w-[190px] sm:flex-1 sm:px-4",
                 on
-                  ? "outline-[3px] outline-offset-2 outline-ink sm:rounded-t-none sm:border-t-0 sm:pt-4 sm:pb-5 sm:outline-0"
+                  ? "folder-tab outline-[3px] outline-offset-2 outline-ink sm:rounded-t-none sm:border-t-0 sm:pt-4 sm:pb-5 sm:outline-0"
                   : "sm:mt-3 sm:hover:mt-2",
               ].join(" ")}
             >
