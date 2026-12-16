@@ -31,7 +31,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** How this device runs the network. Every phone and tablet uses the CPU by default: iOS Safari's
  *  WebGPU killed the tab mid-search in testing (iPhone, Safari 26.6), and mobile GPUs share the
- *  phone's small memory budget. Desktops use WebGPU. ?cubegpu / ?cubecpu are debug overrides only. */
+ *  phone's small memory budget. Phones also use ONE CPU thread: each extra thread compiles its own
+ *  copy of the 29 MB runtime, and two threads still crashed an iPhone mid-search where one did not
+ *  (2026-12-16). Desktops use WebGPU. ?cubegpu / ?cubecpu / &threads=N are debug overrides only. */
 function devicePlan() {
   const q = new URLSearchParams(location.search);
   const ua = navigator.userAgent;
@@ -40,7 +42,7 @@ function devicePlan() {
   return {
     cpu: q.has("cubecpu") || (mobile && !q.has("cubegpu")),
     small: mobile || matchMedia("(pointer: coarse)").matches,
-    threads: Number(q.get("threads")) || (mobile ? 2 : undefined),
+    threads: Number(q.get("threads")) || (mobile ? 1 : undefined),
     selftest: q.has("cubetest"),
   };
 }
