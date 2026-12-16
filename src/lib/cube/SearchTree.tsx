@@ -65,16 +65,19 @@ export function SearchTree({ layers, beam, maxSteps, solution, solvedFrom, k, mo
     return slots;
   }, [solution, solvedFrom, layers]);
 
+  // Narrow plots (phones) stack the labels: the step read-out goes under the view switch and
+  // the colour legend above the axis note, so the tree needs more room above and below.
+  const narrow = size.w > 0 && size.w < 560;
   const geo = useMemo(() => {
     const w = size.w || 1, h = size.h || 1;
-    const padL = 28, padR = 22, padT = 74, padB = 46;
+    const padL = 28, padR = 22, padT = narrow ? 92 : 74, padB = narrow ? 58 : 46;
     const cols = Math.max(layers.length + 2, Math.min(maxSteps + 2, 14));
     const colW = (w - padL - padR) / Math.max(cols - 1, 1);
     const rows = Math.max(1, Math.min(beam, Math.max(1, ...layers.map((l) => l.parent.length))));
     const rowH = (h - padT - padB) / Math.max(rows, 1);
     const r = Math.max(1.2, Math.min(4.5, rowH * 0.42, colW * 0.22));
     return { w, h, padL, padT, colW, rowH, r, x: (t: number) => padL + t * colW, y: (i: number) => padT + (i + 0.5) * rowH };
-  }, [size, layers, beam, maxSteps]);
+  }, [size, layers, beam, maxSteps, narrow]);
 
   useEffect(() => {
     const ctx = prepCanvas(canvasRef.current, geo.w, geo.h);
@@ -204,22 +207,29 @@ export function SearchTree({ layers, beam, maxSteps, solution, solvedFrom, k, mo
         role="img"
         aria-label={`Search tree: ${layers.length} steps, up to ${beam} states per step${solution ? `, solution of ${solution.length} moves highlighted` : ""}.`}
       />
-      <div className="pointer-events-none absolute top-3 right-3 text-right text-[0.78rem] leading-tight">
+      <div
+        className={[
+          "pointer-events-none absolute text-[0.78rem] leading-tight",
+          narrow ? "top-[3.4rem] left-3 right-3 text-left" : "top-3 right-3 text-right",
+        ].join(" ")}
+      >
         {last ? (
-          <p className="num rounded-full border-[2.5px] border-ink bg-paper px-2.5 py-1">
-            step {last.step}: {last.generated.toLocaleString("en-US")} children → {last.unique.toLocaleString("en-US")} new → kept {last.parent.length}
+          <p className="num inline-block rounded-full border-[2.5px] border-ink bg-paper px-2.5 py-1">
+            {narrow
+              ? `step ${last.step}: ${last.generated.toLocaleString("en-US")} → ${last.unique.toLocaleString("en-US")} new → kept ${last.parent.length}`
+              : `step ${last.step}: ${last.generated.toLocaleString("en-US")} children → ${last.unique.toLocaleString("en-US")} new → kept ${last.parent.length}`}
           </p>
         ) : (
-          <p className="rounded-full border-[2.5px] border-ink bg-paper px-2.5 py-1 font-bold">Press Solve to grow the tree</p>
+          <p className="inline-block rounded-full border-[2.5px] border-ink bg-paper px-2.5 py-1 font-bold">Press Solve to grow the tree</p>
         )}
       </div>
-      <div className="pointer-events-none absolute bottom-2 left-3 flex items-center gap-2 text-[0.75rem] text-ink-soft">
+      <div className={["pointer-events-none absolute left-3 flex items-center gap-2 text-[0.75rem] text-ink-soft", narrow ? "bottom-7" : "bottom-2"].join(" ")}>
         <span>network&apos;s estimate</span>
         <span className="num">{range.lo.toFixed(0)}</span>
         <span className="h-2.5 w-24 rounded-full border-[1.5px] border-ink" style={{ background: `linear-gradient(90deg, ${RAMP.join(",")})` }} />
         <span className="num">{range.hi.toFixed(0)} moves</span>
       </div>
-      <div className="pointer-events-none absolute right-3 bottom-2 text-[0.75rem] text-ink-soft">search step →   rank, best first ↓</div>
+      <div className={["pointer-events-none absolute bottom-2 text-[0.75rem] text-ink-soft", narrow ? "left-3" : "right-3"].join(" ")}>search step →   rank, best first ↓</div>
       {tip}
     </div>
   );

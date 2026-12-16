@@ -256,6 +256,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     if (!cube || !hostRef.current) return;
     const v = new CubeView(hostRef.current, cube);
     viewRef.current = v;
+    // On narrow plots the view switch shares the top row with the cube: keep the cube below it.
+    v.setTopInset(48, 560);
     v.setState(Uint8Array.from(cube.solved));
     return () => {
       v.dispose();
@@ -749,7 +751,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
             </div>
           )}
           {phase === "failed" && (
-            <div className="absolute right-3 bottom-9 max-w-[18rem] rounded-[6px] border-[2.5px] border-ink bg-tomato-tint px-3 py-2 text-[0.85rem] leading-snug">
+            <div className="absolute right-3 bottom-24 left-3 rounded-[6px] border-[2.5px] border-ink bg-tomato-tint px-3 py-2 text-[0.85rem] leading-snug sm:bottom-9 sm:left-auto sm:max-w-[18rem]">
               No solution within {maxSteps} steps at beam {searchBeam}. Widen the beam and press Solve again.
             </div>
           )}

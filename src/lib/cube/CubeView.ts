@@ -123,6 +123,7 @@ export class CubeView {
   }
 
   private bottomInset = 0;
+  private topInset = { px: 0, belowWidth: Infinity };
 
   /** Reserves `px` at the bottom of the plot (an overlay), centring the cube in the rest. */
   setBottomInset(px: number) {
@@ -131,17 +132,25 @@ export class CubeView {
     this.resize();
   }
 
+  /** Reserves `px` at the top of the plot, only while the plot is narrower than `belowWidth`. */
+  setTopInset(px: number, belowWidth = Infinity) {
+    this.topInset = { px, belowWidth };
+    this.resize();
+  }
+
   private resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
-    // Render a frame `inset` taller and show its lower part: the cube's centre moves up by inset / 2.
+    // Render a frame taller by both insets and show the window between them: the cube's centre
+    // moves up by bottom / 2 and down by top / 2.
     const inset = Math.min(this.bottomInset, h * 0.3);
-    const fullH = h + inset;
+    const top = w < this.topInset.belowWidth ? Math.min(this.topInset.px, h * 0.2) : 0;
+    const fullH = h + inset + top;
     this.camera.aspect = w / fullH;
     // Keep the whole cube in view on narrow (portrait) and short plots.
     this.camera.fov = (w < fullH ? 30 * Math.min(1.6, fullH / w) : 30) * (h < 300 ? 1.45 : h < 380 ? 1.15 : 1);
-    if (inset > 0) this.camera.setViewOffset(w, fullH, 0, inset, w, h);
+    if (inset > 0 || top > 0) this.camera.setViewOffset(w, fullH, 0, inset, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.renderOnce();
