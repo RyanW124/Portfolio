@@ -10,7 +10,7 @@ export const site = {
   tagline:
     "Learn. Reason. Build.",
   about: [
-    "I'm a Computer Science master's student at the University of Maryland, where I also earned my bachelor's degrees in Computer Science and Mathematics with departmental high honors. My research interests include focuses on LLMs and model architecture",
+    "I'm a Computer Science master's student at the University of Maryland, where I also earned my bachelor's degrees in Computer Science and Mathematics with departmental high honors. My research interests include focuses on LLMs and model architecture.",
 
     "I enjoy working across the ML stack, from understanding the mathematics behind a model to designing, training, and deploying it.",
 
