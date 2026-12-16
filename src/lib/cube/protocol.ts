@@ -6,9 +6,11 @@ export type Trace = { value: number[]; logits: number[] };
 
 export type WorkerIn =
   | { type: "init"; N: number; base: string; cpu?: boolean; small?: boolean; threads?: number }
-  | { type: "solve"; id: number; N: number; base: string; scramble: number[]; beam: number; maxSteps: number }
+  /** `start` is a cube entered by hand (sticker colours, 2x2x2 / 3x3x3); `scramble` is applied on top of it,
+   *  or of the solved cube when `start` is absent. */
+  | { type: "solve"; id: number; N: number; base: string; start?: number[]; scramble: number[]; beam: number; maxSteps: number }
   | { type: "stop" }
-  | { type: "evaluate"; id: number; N: number; base: string; scramble: number[]; path: number[] }
+  | { type: "evaluate"; id: number; N: number; base: string; start?: number[]; scramble: number[]; path: number[] }
   | { type: "selftest"; N: number; base: string };
 
 export type WorkerOut =

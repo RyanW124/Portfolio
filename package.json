@@ -13,7 +13,8 @@
     "prebuild": "node scripts/copy-ort.mjs",
     "build": "next build",
     "start": "next start -p 3000",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:cube": "node scripts/test-cube-state.mjs"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",

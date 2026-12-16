@@ -4,6 +4,7 @@ import { DemoFrame } from "@/components/demo/DemoFrame";
 import { KitButton, Readout, Segmented, Slider, StatePill } from "@/components/demo/controls";
 import { useInView, useReducedMotion } from "@/components/demo/hooks";
 import { Icon } from "@/components/Icon";
+import { CubeEditor } from "@/lib/cube/CubeEditor";
 import { CubeView, FACE_COLOURS } from "@/lib/cube/CubeView";
 import { SearchTree } from "@/lib/cube/SearchTree";
 import { applyMove, moveName, prepare, randomScramble, type Cube, type CubeTables, type Manifest } from "@/lib/cube/sim";
@@ -61,6 +62,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState("");
   const [scramble, setScramble] = useState<number[]>([]);
+  /** A cube entered by hand: the path starts here instead of the solved cube (2x2 / 3x3). */
+  const [customStart, setCustomStart] = useState<Uint8Array | null>(null);
+  const [editing, setEditing] = useState(false);
   const [solution, setSolution] = useState<number[] | null>(null);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [startTrace, setStartTrace] = useState<Trace | null>(null);
@@ -120,13 +124,15 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   // States along the current path: start (scrambled) then one per solution move.
   const path = useMemo(() => {
     if (!cube) return [];
-    let s = Uint8Array.from(cube.solved);
+    let s = Uint8Array.from(customStart ?? cube.solved);
     for (const m of scramble) s = applyMove(cube, s, m);
     const out = [s];
     for (const m of solution ?? []) out.push((s = applyMove(cube, s, m)));
     return out;
-  }, [cube, scramble, solution]);
+  }, [cube, customStart, scramble, solution]);
   const L = solution?.length ?? 0;
+  /** The hand-entered start, as the worker messages carry it. */
+  const startMsg = customStart ? Array.from(customStart) : undefined;
 
   // ---- Lazy start: the first time the demo scrolls into view. After that the worker, model and
   // 3D view live until the page unmounts; leaving the viewport only pauses rendering. (Tearing
@@ -227,6 +233,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         setCube(prepare(t));
         resetSolution();
         setScramble([]);
+        setCustomStart(null);
+        setEditing(false);
         setPick(0);
         const plan = devicePlan();
         // Big cubes only search live on WebGPU, so a device known to run on the CPU never loads them.
@@ -268,10 +276,10 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
 
   // ---- Model reading of a fresh scramble (value and policy before any search).
   const evaluateStart = useCallback(
-    (moves: number[]) => {
-      if (!workerRef.current || !moves.length || (big && backend !== "webgpu")) return;
+    (moves: number[], start?: Uint8Array | null) => {
+      if (!workerRef.current || (!moves.length && !start) || (big && backend !== "webgpu")) return;
       const id = (evalId.current = 1_000_000 + ++requestId.current);
-      workerRef.current.postMessage({ type: "evaluate", id, N, base: BASE, scramble: moves, path: [] } satisfies WorkerIn);
+      workerRef.current.postMessage({ type: "evaluate", id, N, base: BASE, start: start ? Array.from(start) : undefined, scramble: moves, path: [] } satisfies WorkerIn);
     },
     [N, big, backend],
   );
@@ -313,9 +321,25 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
       await v.turn(m, s, ms);
     }
     animating.current = false;
+    setCustomStart(null);
     setScramble(moves);
     setPhase(manifest || big ? "ready" : "loading");
     return true;
+  };
+
+  /** Loads a cube entered by hand as the new start. */
+  const loadOwnCube = (state: Uint8Array) => {
+    if (!cube) return;
+    resetSolution();
+    setEditing(false);
+    setScramble([]);
+    setCustomStart(state);
+    viewRef.current?.setState(state);
+    if (!viewChosen.current) setView("cube");
+    const solved = state.every((x, i) => x === cube.solved[i]);
+    setPhase(manifest ? "ready" : "loading");
+    setStatus(solved ? "That is the solved cube. Paint your cube's colours to solve it." : "Your cube is loaded. Press Solve.");
+    evaluateStart([], state);
   };
 
   const doScramble = async () => {
@@ -344,7 +368,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     animating.current = false;
     setScramble(moves);
     if (phase === "failed" || phase === "solved") setPhase("ready");
-    evaluateStart(moves);
+    evaluateStart(moves, customStart);
   };
 
   const solve = () => {
@@ -380,7 +404,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     setProgress({ step: 0, scored: 0, seconds: 0 });
     setStatus(`Searching with a beam of ${beam} states.`);
     if (!viewChosen.current && !compact) setView("tree");
-    workerRef.current.postMessage({ type: "solve", id, N, base: BASE, scramble, beam, maxSteps } satisfies WorkerIn);
+    workerRef.current.postMessage({ type: "solve", id, N, base: BASE, start: startMsg, scramble, beam, maxSteps } satisfies WorkerIn);
   };
 
   const jumpTo = useCallback(
@@ -457,7 +481,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     return { value: t.value[idx], top, next: solution && k < L ? solution[k] : null };
   }, [cube, solution, trace, startTrace, k, L]);
 
-  const isScrambled = scramble.length > 0;
+  const customSolved = !!(cube && customStart && customStart.every((x, i) => x === cube.solved[i]));
+  const isScrambled = scramble.length > 0 || (!!customStart && !customSolved);
   const state =
     phase === "loading" ? { word: "Loading model", tone: "busy" as const }
     : phase === "scrambling" ? { word: "Scrambling", tone: "busy" as const }
@@ -495,7 +520,10 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
           <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || !entry || phase === "loading"}>Scramble</KitButton>
         </div>
       ) : (
-        <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || phase === "loading"}>Scramble</KitButton>
+        <>
+          <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || phase === "loading" || editing}>Scramble</KitButton>
+          <KitButton onClick={() => { setPlaying(false); setEditing(true); }} pressed={editing} disabled={!cube || cube.N !== N || busy || editing}>Your cube</KitButton>
+        </>
       )}
       <Segmented
         label="Cube size"
@@ -732,8 +760,16 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
           )}
           {!isScrambled && view === "cube" && phase !== "loading" && phase !== "error" && (
             <div className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-[0.9rem] font-bold text-ink-soft">
-              {big ? "Pick a scramble, press Scramble, then Solve." : "Press Scramble, then Solve."}
+              {big ? "Pick a scramble, press Scramble, then Solve." : "Press Scramble, or enter your own cube, then Solve."}
             </div>
+          )}
+          {editing && cube && !big && (
+            <CubeEditor
+              cube={cube}
+              initial={solution ? path[k] : path[0] ?? Uint8Array.from(cube.solved)}
+              onUse={loadOwnCube}
+              onCancel={() => setEditing(false)}
+            />
           )}
         </div>
       }

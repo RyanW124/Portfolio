@@ -6,7 +6,8 @@
  * never pass through the bundler.
  */
 import { beamSearch } from "./search";
-import { applyMove, parityOf, prepare, toggleParity, type Cube, type CubeTables, type Manifest } from "./sim";
+import { applyMove, prepare, toggleParity, type Cube, type CubeTables, type Manifest } from "./sim";
+import { parityFromState } from "./state";
 import type { WorkerIn, WorkerOut } from "./protocol";
 
 type Ort = typeof import("onnxruntime-web");
@@ -150,13 +151,26 @@ function scorerFor(cube: Cube, session: Session) {
   });
 }
 
+/**
+ * The state and parity a search starts from: `scramble` applied to the solved cube, or to a cube
+ * entered by hand. A hand-entered cube's parity is read from its colours (the network needs it
+ * and there is no move history); a scramble's is tracked move by move, as in training.
+ */
+function startOf(cube: Cube, start: number[] | undefined, scramble: number[]) {
+  let s = start ? Uint8Array.from(start) : Uint8Array.from(cube.solved);
+  let p = start ? parityFromState(cube, s) : new Uint8Array(cube.nDepths);
+  for (const m of scramble) {
+    s = applyMove(cube, s, m);
+    p = toggleParity(cube, p, m);
+  }
+  return { s, p };
+}
+
 /** Value and policy of every state along a move path (start included). */
-async function evaluatePath(cube: Cube, session: Session, scramble: number[], path: number[]) {
+async function evaluatePath(cube: Cube, session: Session, start: number[] | undefined, scramble: number[], path: number[]) {
   const S = cube.nStickers, D = cube.nDepths, n = path.length + 1;
   const states = new Uint8Array(n * S), parity = new Uint8Array(n * D);
-  let s = Uint8Array.from(cube.solved);
-  for (const m of scramble) s = applyMove(cube, s, m);
-  let p = parityOf(cube, scramble);
+  let { s, p } = startOf(cube, start, scramble);
   states.set(s, 0);
   parity.set(p, 0);
   path.forEach((m, i) => {
@@ -183,10 +197,9 @@ async function selfTest(base: string, N: number) {
   // Reference solves: the browser search must reproduce Python's moves exactly.
   const solves = [];
   for (const ref of golden.solves as { scramble: number[]; solved: boolean; moves: number[] }[]) {
-    let start = Uint8Array.from(cube.solved);
-    for (const m of ref.scramble) start = applyMove(cube, start, m);
+    const { s: start, p: startParity } = startOf(cube, undefined, ref.scramble);
     const t0 = performance.now();
-    const res = await beamSearch(cube, start, parityOf(cube, ref.scramble), scorerFor(cube, session), {
+    const res = await beamSearch(cube, start, startParity, scorerFor(cube, session), {
       beam: golden.search.beam,
       maxSteps: golden.search.maxSteps,
       lambda: golden.search.lambda,
@@ -219,10 +232,9 @@ ctx.onmessage = async (e: MessageEvent<WorkerIn>) => {
     } else if (msg.type === "solve") {
       stopRequested = false;
       const { cube, session, backend } = await load(msg.N, msg.base);
-      let start = Uint8Array.from(cube.solved);
-      for (const m of msg.scramble) start = applyMove(cube, start, m);
+      const { s: start, p: startParity } = startOf(cube, msg.start, msg.scramble);
       const t0 = performance.now();
-      const res = await beamSearch(cube, start, parityOf(cube, msg.scramble), scorerFor(cube, session), {
+      const res = await beamSearch(cube, start, startParity, scorerFor(cube, session), {
         beam: msg.beam,
         maxSteps: msg.maxSteps,
         shouldStop: () => stopRequested,
@@ -233,11 +245,11 @@ ctx.onmessage = async (e: MessageEvent<WorkerIn>) => {
           ]),
       });
       const seconds = (performance.now() - t0) / 1000;
-      const trace = res.solved ? await evaluatePath(cube, session, msg.scramble, res.moves) : null;
+      const trace = res.solved ? await evaluatePath(cube, session, msg.start, msg.scramble, res.moves) : null;
       post({ type: "result", id: msg.id, ...res, seconds, trace, backend });
     } else if (msg.type === "evaluate") {
       const { cube, session } = await load(msg.N, msg.base);
-      const trace = await evaluatePath(cube, session, msg.scramble, msg.path);
+      const trace = await evaluatePath(cube, session, msg.start, msg.scramble, msg.path);
       post({ type: "evaluated", id: msg.id, trace });
     } else if (msg.type === "selftest") {
       post({ type: "selftest", report: await selfTest(msg.base, msg.N) });
