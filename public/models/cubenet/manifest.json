@@ -1,0 +1,67 @@
+{
+  "checkpoint": "runs/main/checkpoints/best.pt",
+  "step": 410000,
+  "ema": true,
+  "loops": 3,
+  "params": 2095994,
+  "exported": "2026-12-15",
+  "weights": {
+    "file": "cubenet.weights",
+    "bytes": 10742976,
+    "tensors": 61
+  },
+  "sizes": [
+    {
+      "N": 2,
+      "model": "cubenet_n2.onnx",
+      "tables": "cube_n2.json",
+      "golden": "golden_n2.json",
+      "beam": 256,
+      "maxSteps": 20,
+      "referenceSolved": [
+        6,
+        6
+      ],
+      "graphBytes": 539079
+    },
+    {
+      "N": 3,
+      "model": "cubenet_n3.onnx",
+      "tables": "cube_n3.json",
+      "golden": "golden_n3.json",
+      "beam": 256,
+      "maxSteps": 40,
+      "referenceSolved": [
+        6,
+        6
+      ],
+      "graphBytes": 538966
+    },
+    {
+      "N": 4,
+      "model": "cubenet_n4.onnx",
+      "tables": "cube_n4.json",
+      "golden": "golden_n4.json",
+      "beam": 64,
+      "maxSteps": 60,
+      "referenceSolved": [
+        3,
+        3
+      ],
+      "graphBytes": 540422
+    },
+    {
+      "N": 5,
+      "model": "cubenet_n5.onnx",
+      "tables": "cube_n5.json",
+      "golden": "golden_n5.json",
+      "beam": 64,
+      "maxSteps": 80,
+      "referenceSolved": [
+        3,
+        3
+      ],
+      "graphBytes": 540992
+    }
+  ]
+}

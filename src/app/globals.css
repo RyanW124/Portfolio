@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+/* ------------------------------------------------------------------
+   Design tokens: the experiment kit.
+   Warm white board, navy ink outlines, one saturated color per experiment.
+   ------------------------------------------------------------------ */
+@theme {
+  --color-board: #fffdf7;
+  --color-paper: #ffffff;
+  --color-ink: #1b2440;
+  --color-ink-soft: #4a5372;
+  --color-ink-faint: #c9cedc;
+
+  --color-sun: #ffc93c;
+  --color-cobalt: #2457e0;
+  --color-tomato: #ff5a47;
+  --color-mint: #3dbe8b;
+  --color-bubble: #ff8fb1;
+
+  --color-sun-tint: #fff3cf;
+  --color-cobalt-tint: #e3ebff;
+  --color-tomato-tint: #ffe3de;
+  --color-mint-tint: #ddf5ea;
+  --color-bubble-tint: #ffe6ee;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --radius-kit: 6px;
+  --border-width-ink: 3px;
+
+  /* Type scale (fluid display steps, fixed text steps). */
+  --text-display: clamp(2.5rem, 1.6rem + 3.2vw, 4.25rem);
+  --text-display--line-height: 0.98;
+  --text-title: clamp(2rem, 1.5rem + 1.8vw, 3rem);
+  --text-title--line-height: 1.02;
+  --text-lede: 1.25rem;
+  --text-lede--line-height: 1.5;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-board);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-ink-soft) var(--color-board);
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    font-feature-settings: "kern";
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--color-sun);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cobalt);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 2px;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-variation-settings: "wdth" 92;
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+  input, button, select {
+    font: inherit;
+    color: inherit;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* The kit's one outline. Panels declare elevation with this, never shadows. */
+  .ink-box {
+    border: var(--border-width-ink) solid var(--color-ink);
+    border-radius: var(--radius-kit);
+  }
+
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Long-form experiment write-ups. */
+  .prose-kit {
+    max-width: 68ch;
+    font-size: 1.125rem;
+    line-height: 1.7;
+  }
+  .prose-kit > * + * { margin-top: 1.1em; }
+  .prose-kit h2 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-top: 2.4em;
+    margin-bottom: -0.3em;
+  }
+  .prose-kit h3 {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 2em;
+    margin-bottom: -0.4em;
+  }
+  .prose-kit a { color: var(--color-ink); text-decoration-line: underline; text-decoration-color: var(--color-cobalt); }
+  .prose-kit a:hover { text-decoration-color: var(--color-ink); }
+  .prose-kit strong { font-weight: 700; }
+  .prose-kit ul, .prose-kit ol { padding-left: 1.3em; }
+  .prose-kit ul { list-style: disc; }
+  .prose-kit ol { list-style: decimal; }
+  .prose-kit li + li { margin-top: 0.35em; }
+  .prose-kit li::marker { color: var(--color-ink-soft); }
+  .prose-kit code:not(pre code) {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--color-paper);
+    border: 1.5px solid var(--color-ink-faint);
+    border-radius: 4px;
+    padding: 0.05em 0.3em;
+  }
+  .prose-kit pre {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    background: var(--color-ink);
+    color: #f3f4f8;
+    border-radius: var(--radius-kit);
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+  }
+  .prose-kit table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+  .prose-kit th { text-align: left; font-weight: 700; border-bottom: 3px solid var(--color-ink); padding: 0.4em 0.75em 0.4em 0; }
+  .prose-kit td { border-bottom: 1.5px solid var(--color-ink-faint); padding: 0.45em 0.75em 0.45em 0; font-variant-numeric: tabular-nums; }
+  .prose-kit .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; margin: 1.4em 0; }
+  .prose-kit .katex { font-size: 1.08em; }
+  @media (max-width: 640px) {
+    .prose-kit .katex-display > .katex { font-size: 0.98em; }
+  }
+  .prose-kit > .breakout { max-width: none; }
+
+  /* Range input in kit vocabulary. */
+  .kit-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .kit-range::-webkit-slider-runnable-track {
+    height: 6px;
+    background: var(--color-ink);
+    border-radius: 999px;
+  }
+  .kit-range::-moz-range-track {
+    height: 6px;
+    background: var(--color-ink);
+    border-radius: 999px;
+  }
+  .kit-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
+    border-radius: 999px;
+    background: var(--color-paper);
+    border: 3px solid var(--color-ink);
+  }
+  .kit-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--color-paper);
+    border: 3px solid var(--color-ink);
+  }
+  .kit-range:focus-visible { outline: none; }
+  .kit-range:focus-visible::-webkit-slider-thumb { background: var(--color-sun); box-shadow: 0 0 0 3px var(--color-cobalt); }
+  .kit-range:focus-visible::-moz-range-thumb { background: var(--color-sun); box-shadow: 0 0 0 3px var(--color-cobalt); }
+}

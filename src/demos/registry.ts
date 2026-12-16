@@ -1,0 +1,26 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+
+/**
+ * The single place demos are registered. A new interactive demo is a new file in
+ * src/demos plus one line here; MDX then embeds it with <Demo id="..." />.
+ * Projects that need no custom demo use the generic MDX components instead
+ * (<Figure>, <LinePlot>, equations) and touch no code at all.
+ */
+export type DemoProps = { compact?: boolean; initialState?: string };
+
+type Entry = {
+  component: LazyExoticComponent<ComponentType<DemoProps>>;
+  /** Accessible name of the figure. */
+  title: string;
+};
+
+export const demos: Record<string, Entry> = {
+  "cube-solve": { title: "A transformer solving a Rubik's cube in your browser", component: lazy(() => import("./CubeSolveDemo")) },
+  "cube-architecture": { title: "How the network reads a cube: from stickers to tokens to a move", component: lazy(() => import("./ArchitectureDemo")) },
+  "cube-tokens": { title: "Inspect one token of a scrambled 3x3: its vector and its attention bias", component: lazy(() => import("./TokenInspectorDemo")) },
+  bandit: { title: "A toy contextual bandit: greedy, LinUCB and NeuralUCB on the same contexts", component: lazy(() => import("./BanditDemo")) },
+  "vitucb-round": { title: "One round of ViT-UCB: predict, add a gradient bonus, pick, observe, update", component: lazy(() => import("./vitucb/RoundDiagram")) },
+  "vitucb-testing": { title: "How ViT-UCB is being tested: the stages of the testing design", component: lazy(() => import("./vitucb/TestingPipeline")) },
+};
+
+export type DemoId = keyof typeof demos;

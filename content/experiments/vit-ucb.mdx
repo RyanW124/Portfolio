@@ -1,0 +1,87 @@
+---
+title: A ViT that knows what it hasn't seen
+summary: ViT-UCB picks images with a pretrained vision transformer and explores using its own gradients. Play with a toy version; the real experiments are still running.
+area: Bandits and transfer learning
+date: 2026-12-15
+color: cobalt
+demo: bandit
+needs:
+  - A pretrained ViT
+  - LoRA adapters
+  - An exact confidence bonus
+---
+
+<Demo id="bandit" caption="A toy, not ViT-UCB and not a result from this research. Each round a point x appears in the square and three learners each pick one of four arms. They all see the same points and the same noise. Colours show which arm the chosen learner thinks is best, and paler colour means it is less sure. Dashed lines show the true best arm, and hollow dots are rounds where the learner picked the wrong arm. Everything runs in your browser and is fixed by the seed. The How it works tab walks through the reward maps, one round and how regret is scored." />
+
+<Note title="Work in progress">
+This is ongoing research. The page describes the method and how it is being tested. Results will be added after the pre-registered runs are finished, so there are no numbers here yet.
+</Note>
+
+Imagine a feed that shows one image at a time and only finds out whether you liked the one it showed. It never learns what you would have thought of the others. To get better it has to keep two goals in balance. It should show what it already believes you will like, and it should sometimes show things it is unsure about so it can learn. This is a **contextual bandit**. Each round, $K$ candidate images arrive, the learner picks one and sees a noisy reward for that image only. Over $T$ rounds, it is scored on regret, the reward it lost compared with always picking the best image:
+
+$$
+R_T = \sum_{t=1}^{T} \Big( f^*(x_{t,a_t^*}) - f^*(x_{t,a_t}) \Big).
+$$
+
+Most bandit algorithms work on hand-made feature vectors and do not understand images at all. ViT-UCB asks whether a **pretrained vision transformer**, adapted cheaply while it learns, can do two jobs at once. It predicts the reward, and its gradients tell it where it is still uncertain. The theory question is whether that guarantee can be proved for the real finite, pretrained network, not for the infinitely wide random network that earlier analyses assume.
+
+## The toy above
+
+The demo shrinks the problem to a scale you can watch. The context is a point in a square instead of an image, and the four arms have smooth, nonlinear reward maps: a disc in the middle, an XOR pattern in the corners and a strip along the top. Three learners face the same stream:
+
+- **Greedy** is a small network that always plays its best guess. It has no sense of what it hasn't tried.
+- **LinUCB** fits one linear model per arm and adds a bonus where its data is thin. Its regions can only have straight edges, which the true map does not.
+- **NeuralUCB** uses the same network as Greedy and adds a bonus built from the network's gradients, through an exact design matrix.
+
+ViT-UCB is a close relative of the toy's NeuralUCB, not a copy of it. ViT-UCB freezes its gradient features at the pretrained checkpoint instead of recomputing them each round, and its network is a pretrained ViT with LoRA adapters rather than a randomly initialised network with 129 parameters. Treat the toy as an illustration of the idea of a gradient-based bonus, not as evidence about the real method.
+
+## Method
+
+<Demo id="vitucb-round" caption="A diagram of the method, not a result. A prediction and a gradient-based bonus are computed for every candidate image and the image with the highest score is shown. The reward that comes back adds its feature to the design matrix, and the adapters are retrained from the checkpoint on all rewards so far. The paragraphs below explain each part." />
+
+**Backbone.** A small pretrained ViT (vit-tiny, a 5.5M-parameter encoder) reads each candidate image. Its weights stay frozen. Low-rank adapters (LoRA) are added to the query and value matrices of every attention layer, so each adapted matrix becomes $W + sBA$. Only $A$ and $B$ train, and $B$ starts at zero, so at the start the network is exactly the pretrained model. A linear head on the class token gives the predicted reward.
+
+**Exploration.** The bonus uses the **tangent features** at the pretrained checkpoint, $\phi(x) = \nabla_\theta f(x;\theta_0)$, the gradient of the prediction with respect to the adapter weights. Every played image adds $\phi\phi^\top$ to a design matrix $Z_t = \lambda I + \sum_{\tau \le t} \phi(x_\tau)\phi(x_\tau)^\top$. Each round the learner plays the image with the highest
+
+$$
+U_{t,a} = f(x_{t,a};\theta_{t-1}) + \gamma\,\sqrt{\phi(x_{t,a})^\top Z_{t-1}^{-1}\,\phi(x_{t,a})}.
+$$
+
+The first term is the fine-tuned prediction. The second is large for images whose gradients point in directions the learner has rarely seen. Because $B$ starts at zero, the gradient with respect to $A$ vanishes at the checkpoint. The features therefore live on the $B$ coordinates, where they are random sketches of the pretrained network's own backpropagation signals. After each round the adapters are retrained on a regularised squared loss, kept inside a trust region around the checkpoint.
+
+**Exact $Z$, in dual form.** $Z$ has one row per adapter weight, thousands of them even at low rank. That is why some earlier neural bandit code keeps only its diagonal. ViT-UCB keeps $Z$ exact. After $t$ rounds, $Z$ differs from $\lambda I$ only in the $t$ directions it has seen, so the bonus can be computed from the $t \times t$ matrix of inner products between past features (the Woodbury identity). The cost then grows with the number of rounds, not the number of parameters. The diagonal shortcut throws away the correlations between parameters, and with them the shape of the confidence ellipsoid that the guarantee is about. Keeping $Z$ exact removes one of the gaps between the algorithm that is analysed and the one that is run. The others, such as how the adapters are retrained, are measured, not assumed away. The toy's NeuralUCB also keeps the full $Z^{-1}$, updated one round at a time.
+
+## The theory, in words
+
+The regret proofs for NeuralUCB and its convolutional variant study a randomly initialised network as its width goes to infinity. A pretrained ViT has a fixed, finite width, so that argument does not apply. The analysis here relies on three properties of a LoRA-adapted transformer instead:
+
+1. **LoRA is bilinear.** With $B$ at zero, the tangent features are Gaussian sketches of token-level gradients, so the tangent kernel is explicit and finite-dimensional.
+2. **LayerNorm confines tokens.** Every token that enters an attention layer has bounded norm, whatever the image.
+3. **Softmax has cumulants.** The derivatives of attention with respect to the adapted weights are the covariance and third cumulant of the attention distribution, which gives curvature bounds that do not depend on the input.
+
+Together these give, for the analysed version of the algorithm, a regret bound that grows with an **effective dimension** $\tilde d$ of the tangent features rather than with the parameter count. While fine-tuning stays in a lazy regime close to the checkpoint, it has the form $R_T = \tilde O(\tilde d\sqrt{T})$. Under a weaker condition on curvature it picks up an extra term that grows like $T^{3/4}$, and the analysis accounts for the price of nonlinearity beyond that. The bound covers that analysed version only, not the practical variant used in the benchmarks. The analysis also shows that, for a fixed checkpoint, reward and context sequence, the conditions can only hold up to a finite horizon, unless the checkpoint has no curvature in its adapted weights or already fits the reward in its tangent model. The deterministic steps of the argument have been machine-checked in Lean 4.
+
+## How it is being tested
+
+The experiments are designed so that each claim gets a fair test that it could fail.
+
+<Demo id="vitucb-testing" caption="The stages of the testing design, in order, with four checks that run through them. It describes how the method is being tested; it does not show progress or results. The list below gives more detail." />
+
+- **Pre-registration.** A small number of confirmatory hypotheses are fixed in writing before the main runs, together with their decision rules and the analysis code. Each family is controlled for false positives. Everything else is labelled exploratory. The number of seeds comes from a pilot power analysis. As in the demo, every method sees the same contexts and noise.
+- **Gates before any comparison.** A **headroom audit** checks that each environment really depends on the image. It also sorts environments into those where frozen features are already enough and those that need adaptation, using permuted-label and trivial-feature controls and leak checks. A **planted bandit** plants rewards exactly in the tangent model, so the confidence band has to hold as often as the theory says. Any excess failure stops everything until the bug is found.
+- **Leakage-free, budget-matched tuning.** Hyperparameters are tuned only on development environments that are never evaluated. Every method gets the same trial budget, and the primary variant is fixed in advance.
+- **Baselines checked against their authors' code.** The CNN-UCB port is run side by side with the authors' published code from identical seeds, and per-round predictions, bonuses and actions must match. Small differences in the port, such as how training data is shuffled, are labelled as port differences. NeuralUCB is implemented as in its paper's Algorithm 1, with the exact design matrix rather than the diagonal shortcut in the released code, and is labelled as that variant.
+- **Isolating the parts.** Matched controls separate the pretrained representation, the adaptation and the bonus: LinUCB on frozen features, a tangent-only UCB and LoRA without a bonus.
+- **Real feedback.** One environment uses recorded human quality ratings of photos (KonIQ-10k), so each pull returns a real person's rating.
+- **Analysed versus implemented.** The exact algorithm from the proof is run alongside the practical one, and the gap between them is measured.
+
+<Try>
+1. After a run finishes, set **Exploration c** to 0 and press **Replay**. NeuralUCB becomes Greedy, and their regret curves coincide exactly, because they share weights, data order and noise.
+2. Switch the plane to **LinUCB** and look at its edges. They are always straight, while the dashed true regions are not.
+3. Raise **Noise σ** to 0.3, then try c at 0.5, 1 and 3. Too little bonus can lock a learner into a wrong guess, and too much keeps it trying arms it already knows are worse.
+4. Press **New seed** a few times. A toy run is a single sample, which is why the real experiments use many paired seeds and fixed tests.
+</Try>
+
+<Note>
+Research in progress. Results will be added here after the pre-registered runs are complete. Until then, nothing on this page is a result: the demo is a toy built to show the mechanism, and its curves say nothing about how ViT-UCB compares with other methods.
+</Note>

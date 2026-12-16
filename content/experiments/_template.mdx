@@ -1,0 +1,44 @@
+---
+# Copy this file, rename it (the file name becomes the URL), and remove the leading underscore.
+title: Your experiment title
+summary: One sentence. What the reader does and what they see.
+area: Optimization
+date: 2026-12-01
+# One of: sun, cobalt, tomato, mint, bubble. Leave out to take the next color in the cycle.
+color: cobalt
+# Optional: the id of a demo registered in src/demos/registry.ts. Shown on the home card.
+demo: cube-solve
+# Set to true to pin this experiment as the first card on the home page.
+featured: false
+# Remove once this is real work.
+sample: true
+needs:
+  - First ingredient
+  - Second ingredient
+# GitHub repository for this project. Leave out to link to this file in site.config's sourceRepo.
+github: https://github.com/you/your-project
+# Other links (paper, slides, demo video) shown next to the GitHub button.
+links:
+  - label: Paper
+    href: https://arxiv.org/
+---
+
+<Demo id="cube-solve" caption="What the reader should look at." />
+
+Opening paragraph: the question, in plain words.
+
+## Method
+
+Inline math like $\nabla \mathcal{L}$ and display math:
+
+$$
+\theta_{t+1} = \theta_t - \eta \nabla \mathcal{L}(\theta_t)
+$$
+
+<Try>
+1. A thing to try in the demo.
+</Try>
+
+<LinePlot title="A chart from plain numbers" xLabel="Step" yLabel="Loss" logY series={[{ name: "Run A", points: [[0, 2.3], [100, 0.9], [200, 0.4]] }]} />
+
+<Note>Limitations and caveats go here.</Note>

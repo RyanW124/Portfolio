@@ -1,0 +1,81 @@
+---
+title: One network for every cube size
+summary: A single 2.1-million-parameter transformer reads 2×2 through 5×5 Rubik's cubes with the same weights. Scramble one, press Solve, and watch its search grow live in your browser.
+area: Search and transformers
+date: 2026-12-15
+color: tomato
+demo: cube-solve
+featured: true
+needs:
+  - 2.1M parameters
+  - One set of weights for every size
+  - A beam search
+---
+
+<Demo id="cube-solve" caption="Pick a size, scramble, then Solve. On 2×2 and 3×3 any scramble works; 4×4 and 5×5 use predetermined scrambles. Switch to Search tree to watch the beam grow, then step through the solution on the cube. Everything runs in your browser, with WebGPU when it is available, otherwise on the CPU." />
+
+**One set of weights for every size.** The CayleyPy solvers used as the baseline below publish a separate trained network for the 3×3, the 4×4 and the 5×5, so a new size means a new training run. This network has no part whose shape depends on the cube. A bigger cube is simply a longer sequence of tokens, so the same 2.1 million weights read a 2×2 and a 5×5, and in the demo above they are downloaded once, as a single file, and shared by all four sizes. In your browser it solves 2×2 and 3×3 scrambles (all 15 of 15 random 3×3 test scrambles at a beam of 256, fewer at narrow beams) and short 4×4 and 5×5 scrambles; the full-length 4×4 and 5×5 solves below needed a much wider beam on a GPU and a copy of the network fine-tuned on those sizes.
+
+| | This network | CayleyPy baseline |
+| --- | --- | --- |
+| Networks for 3×3, 4×4 and 5×5 | **1**, shared | 3, one per size |
+| Input | 72 (3×3), 120 (4×4) or 180 (5×5) tokens | one input size per network |
+
+Training uses random walks away from the solved cube and exact distances close to it; nothing is learned from human solutions.
+
+## Reading a cube as tokens
+
+<Demo id="cube-architecture" caption="Ten stages from a scrambled cube to the network's chosen move. Every matrix on screen is the trained network's own activation for this cube. Change the size to see that only the number of tokens changes." />
+
+Every sticker is a token, and so is every layer that can turn: $6N^2 + 6N$ tokens for an $N \times N \times N$ cube. Colours enter only as **relations** between stickers ("these two match", "these sit on opposite faces"), never as absolute labels, and the cube's geometry enters as a learned bias on attention between token pairs. Nothing in the network has a size tied to $N$, which is why one set of weights reads every size.
+
+The four transformer blocks run three times in a loop with shared weights. Each layer token then outputs a policy logit for turning that layer and a count of how often it still needs to turn; the counts add up to the predicted distance to solved:
+
+$$
+\hat d(s) = \sum_{\ell} \operatorname{softplus}\big(c_\ell(s)\big).
+$$
+
+<Demo id="cube-tokens" caption="Pick any sticker or move token of the scrambled 3×3 from the animation. Left: its 192 numbers, built from three learned parts. Right: the attention bias it gets towards every other token, from geometry and colour relations alone." />
+
+## Searching with it
+
+The search keeps the $B$ most promising states (the beam). Each step scores every beam state once and ranks each child $(s, a)$ by
+
+$$
+\operatorname{rank}(s, a) = \hat d(s) - \lambda \log \pi(a \mid s),
+$$
+
+so a child is promising when its parent is close to solved and the network likes the move. Repeated states are dropped, and the first solved child ends the search. Scoring parents instead of children cuts the network calls per step by the number of moves (18 on a 3×3).
+
+<Try>
+1. Solve a 3×3 with the **Search tree** view open. Each column is a step, each dot a state the beam kept (best at the top), coloured by the network's distance estimate. The ink line is the solution.
+2. Solve the same scramble at a beam of 32 and at 256. The narrow beam is faster and sometimes gets lost; the wide one rarely does.
+3. Pause at the start of a solution and compare **Its estimate** with **Really left**. Step forward and watch the gap close.
+4. Try a 4×4 or 5×5 benchmark: these are 180- to 261-move scrambles solved on an H100, replayed move by move.
+</Try>
+
+## How it does on big cubes
+
+The same network family was tested on 4×4 and 5×5 against CayleyPy at **equal compute**: both searches spend the same floating-point operations per step, which gives CayleyPy's smaller, size-specific networks a beam five to six times wider. (CayleyPy retries a search that stalls, so on the problems it failed it spent more compute in total.) Scrambles were random walks of about 180 (4×4) and 260 (5×5) moves, and every solution was replayed to the solved state.
+
+| Cube | Problems | This network | CayleyPy | Mean length (both solved) |
+| --- | --- | --- | --- | --- |
+| 4×4×4 | 10 | 10 solved | 10 solved | 55.7 vs 57.1 moves (10 problems) |
+| 5×5×5 | 9 | 6 solved | 8 solved | 120.2 vs 120.2 moves (5 problems) |
+
+On the 4×4 the two are level. On the 5×5 **CayleyPy is ahead**: it solved three problems this network missed (this network solved one that CayleyPy missed), and on the five both solved it found the shorter solution four times. Those runs used a version of the network fine-tuned mostly on 4×4 and 5×5 cubes, run with two loops and beams of about 98,000 states on an H100. The benchmark scrambles in the demo replay three of those solves per size. Everything else on this page, the live solver, the search tree and the animation, uses the base network.
+
+### A very different training budget
+
+| | Training states on 5×5 | Training states, all sizes | Training compute on 5×5 (rough) |
+| --- | --- | --- | --- |
+| CayleyPy (5×5 network) | 8.2 billion | 8.2 billion (5×5 only) | about 2 × 10¹⁷ FLOPs |
+| This network | 8.0 million | 66 million (2×2 to 7×7) | about 5 × 10¹⁶ FLOPs |
+
+CayleyPy's 5×5 network was trained on about **1,000 times more 5×5 states** than this one (and its 4×4 network on about 560 times more 4×4 states), while this network shares its much smaller budget across six sizes. That is not the whole story: each of this network's training states costs far more compute, because a transformer reading 180 tokens is much heavier than a 4-million-parameter MLP. Counted in floating-point operations, the gap on 5×5 is closer to **four times** than to a thousand.
+
+Whether more training closes the gap is the next experiment, not a result. The one data point so far is mixed: a short fine-tune that added about 0.6 million 4×4 and 5×5 states raised 4×4 solves at a beam of 1,024 from 14 to 23 of 50 problems (paired p ≈ 0.08), while 5×5 went from 3 to 1 of 30.
+
+<Note>
+Ten 4×4 and nine 5×5 problems are small samples, so the differences are indicative, not significant. At equal compute CayleyPy also ran about three times faster in wall-clock time, because its plain MLP uses the GPU more efficiently than attention does. Training states are counted from the training logs (this network) and the published training code and settings (CayleyPy: 8,192 epochs of about 1,000,000 random-walk states); FLOPs use the usual estimate of three forward passes per training example. Table lengths are slice quarter turns after merging same-axis moves; the demo shows the raw move lists, which can be a few moves longer.
+</Note>
