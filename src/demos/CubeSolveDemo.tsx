@@ -28,15 +28,18 @@ function softmax(logits: number[]): number[] {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** How this device runs the network: iOS Safari's WebGPU killed the tab mid-search in testing
- *  (iPhone, Safari 26.6), so iPhones and iPads use the CPU; ?cubegpu / ?cubecpu force a path. */
+/** How this device runs the network. Every phone and tablet uses the CPU by default: iOS Safari's
+ *  WebGPU killed the tab mid-search in testing (iPhone, Safari 26.6), and mobile GPUs share the
+ *  phone's small memory budget. Desktops use WebGPU. ?cubegpu / ?cubecpu are debug overrides only. */
 function devicePlan() {
   const q = new URLSearchParams(location.search);
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const mobile = ios || /Android|Mobi/i.test(ua) || matchMedia("(pointer: coarse) and (hover: none)").matches;
   return {
-    cpu: q.has("cubecpu") || (ios && !q.has("cubegpu")),
-    small: matchMedia("(pointer: coarse)").matches,
-    threads: Number(q.get("threads")) || (ios ? 2 : undefined),
+    cpu: q.has("cubecpu") || (mobile && !q.has("cubegpu")),
+    small: mobile || matchMedia("(pointer: coarse)").matches,
+    threads: Number(q.get("threads")) || (mobile ? 2 : undefined),
     selftest: q.has("cubetest"),
   };
 }
