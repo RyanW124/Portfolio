@@ -1,0 +1,138 @@
+---
+title: Two towers and a ranker for anime
+summary: Pick a few anime you have seen and a two-tower network trained on 30 million MyAnimeList list entries recommends more, in your browser, next to EASE and a map of 6,000 shows.
+area: Recommender systems
+date: 2026-12-16
+color: mint
+demo: animerec
+featured: false
+github: https://github.com/RyanW124/Anime-Recommendation
+needs:
+  - 45 million list entries
+  - Five candidate sources
+  - A LightGBM ranker
+---
+
+<Demo id="animerec" caption="Pick a taste profile, or search for shows you have seen and score them. The two-tower picks come from the real trained user tower, run in your browser on your list. EASE's come from each show's 50 largest item-to-item weights. Choose Compare to see the two lists side by side: shared picks are filled. Then open Taste map: each dot is one of the 6,000 shows with the most MyAnimeList members, placed by a t-SNE of the model's item vectors, so nearby dots are shows the model treats as alike. 'Because you liked' names the show on your list closest to the pick; the two-tower itself reads the whole list. This is stage 1 only: no ranker and no re-rank. Show data and covers come from MyAnimeList; this project is not affiliated with MyAnimeList." />
+
+You have finished a handful of shows, loved some and dropped others. Of the 24,678 shows in the catalogue, which should you start next? And what if the best answer aired last season, so almost nobody has rated it yet?
+
+This experiment answers that with the shape many production recommenders use: cheap models pull about 1,000 candidates per user, a learned ranker orders them, and a few rules turn the ranking into a list a person would actually want. Every number below comes from users the models never saw, scored on what they started or finished after a fixed date.
+
+## The data and the split
+
+The data is the "Largest MyAnimeList User Dataset" by dousitekounarundarou on Kaggle (February 2026): 968 million list entries from 7.99 million users, released under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (non-commercial use only). I sampled 300,000 users with between 10 and 5,000 entries each, which gives 45.2 million interactions. Show metadata (titles, genres, studios, sequel and prequel relations, synopses) comes from the official MyAnimeList API v2.
+
+The split is by user and by time. Users are hashed into three groups, 70% for training, 20% for the ranker and 10% for testing, so no test user's list is ever used to train a model. A cutoff date of **2025-07-01** splits time: for a ranker or test user, the input is their list as of the cutoff and the target is what they started or finished after it. Only users with activity after the cutoff can be evaluated, which leaves:
+
+| Group | Users | Used for |
+| --- | --- | --- |
+| Train | 205,082 (30.0M rows) | EASE, the two-tower network, show statistics |
+| Ranker | 9,810 | Training the stage 2 ranker |
+| Test | 4,947 | Every number on this page |
+
+A post-cutoff entry that the user is watching or has completed counts as a positive if it is unscored or scored no more than one point below that user's own (shrunk) mean score, and if the show had aired by the cutoff. Positives are graded by score against that mean: 3 for loved, 2 for liked and 1 for a weak positive. Grading against the user's mean matters because some people rate everything 9 and others rarely go above 7.
+
+## The pipeline
+
+<Demo id="animerec-pipeline" caption="The three stages from a user's list to a short recommendation list. Pick a stage to read what it does: five sources propose about 1,000 shows per user, a LightGBM ranker orders them with 54 features, and five rules turn the ranking into a list of 20. Below the stages, switch between Test users and Cold start, and between metrics, to compare every model. The two models that also run in the demo above are tagged 'in your browser'." />
+
+**Stage 1: candidates.** Five sources each propose shows, about 1,000 per user in total:
+
+- **EASE**, a closed-form item-to-item model (below).
+- **The two-tower network**, described in the next section.
+- **Content similarity**: MiniLM embeddings of the synopses plus genres and studios.
+- **Seasonal popularity**: what was popular in the seasons just before the cutoff.
+- **Franchise next**: the next entry in a franchise the user has started.
+
+EASE is a strong, simple baseline. With $X$ the user-by-show matrix, it learns a show-by-show weight matrix $B$ with a zero diagonal (a show may not recommend itself) in one step:
+
+$$
+P = (X^\top X + \lambda I)^{-1}, \qquad B = I - P \,\operatorname{diag}\!\big(1 / \operatorname{diag} P\big), \qquad \lambda = 500.
+$$
+
+A user's scores are their row of $X$ times $B$. It models 13,159 shows and fits in 21 seconds on a CPU.
+
+**Stage 2: ranking.** A LightGBM LambdaRank model, trained on the ranker users, orders the candidates. Label gains of 0, 1, 3 and 7 (that is, $2^g - 1$ for grade $g$) make a loved show worth much more near the top than a weak positive. It sees 54 features: each source's score, rank and gap; show statistics; user statistics; and franchise features such as whether the user finished the prequel. The strongest features are a show's recent popularity and mean score before the cutoff, about 52% of the total gain. That raised an obvious worry, so I checked for leakage: every show statistic is computed only from training rows before the cutoff, and shows that had not yet aired at the cutoff are masked, which rules out the obvious leak.
+
+**Stage 3: re-ranking.** Plain rules, applied to the ranked list:
+
+1. Drop shows already on the user's list. Shows they plan to watch go to a separate shelf instead.
+2. Drop NSFW shows, shows not yet aired and minor entries (recaps, and specials under 60 minutes).
+3. Sequel gate: a sequel whose prequel the user has not completed is swapped for the franchise's next entry for that user.
+4. At most one show per franchise.
+5. Maximal marginal relevance (MMR), which trades a little score for diversity so the top of the list is not ten shows of one kind.
+
+## The two-tower network
+
+A two-tower model embeds users and shows in the same space and scores a pair by how closely their vectors point. Both towers end in 128-dimensional unit vectors $\mathbf{u}$ and $\mathbf{v}_j$, and the score of show $j$ for user $u$ is a cosine with a temperature of $\tau = 0.05$:
+
+$$
+s_{uj} = \frac{\mathbf{u}^\top \mathbf{v}_j}{\tau}.
+$$
+
+**Item tower.** Each show gets a 64-dimensional ID embedding, bags of its genres and studios, six categorical fields, its episode count and a projection of a 384-dimensional MiniLM embedding of its synopsis. An MLP maps these to the unit vector $\mathbf{v}_j$. The ID embedding is zeroed for shows with fewer than 20 training users, and during training it is also zeroed for a random 50% of shows at each step (the DropoutNet trick), so the tower learns to place a show from its content alone.
+
+**User tower.** There are no user IDs, so the tower can read a list it has never seen, such as yours in the demo. Each of a user's last 300 list entries becomes the item vector of the show plus an embedding of its status (watching, completed, dropped, and so on) and an embedding of its score. Each entry passes through a residual MLP, the entries are averaged, and a second residual MLP and a normalisation give $\mathbf{u}$.
+
+**Loss.** Each training step hides several entries of a training user's list (the targets $T$) and leaves the rest as input (the list $L$). Every target has to beat every show that is on neither, out of all 24,678:
+
+$$
+\mathcal{L}_u = \frac{1}{|T|} \sum_{t \in T} \operatorname{softplus}\!\Big( \log \sum_{j \notin L \cup T} e^{s_{uj}} \;-\; s_{ut} \Big).
+$$
+
+Since $\operatorname{softplus}(a - b) = -\log \frac{e^{b}}{e^{b} + e^{a}}$, this is a full softmax cross-entropy for each target in which the other targets and the shows already on the list are left out of the denominator, so the model is never pushed to rank one show the user likes below another. Scoring the whole catalogue at every step is affordable because it is a single matrix product.
+
+The network has 1.98 million parameters: 1.58 million are the ID table and only 134 thousand are the user tower. An epoch takes about 35 seconds on an RTX 5070; early stopping on validation recall@100 ended training after epoch 8 and kept epoch 6.
+
+<Try>
+1. Pick a taste profile, then choose **Compare**. EASE mostly returns shows that are often listed alongside yours; the two-tower also uses genre, studio and synopsis, so it can reach further. Filled rows are picked by both.
+2. Give one show on your list a score of 2, then mark it **Dropped**. The user tower reads every entry's score and status, so the two-tower's picks shift both times. EASE ignores scores, so its picks change only when the show is dropped.
+3. Open **Taste map**. Your list is ringed and the picks are numbered; hover a pick to see a dashed line to the list show it is credited to. t-SNE keeps neighbourhoods but not the distances between clusters, so read which cluster a pick lands in, not how far apart clusters are.
+</Try>
+
+## Results
+
+Recall@K (R@K) is the share of a test user's post-cutoff positives that appear in their top $K$, out of at most $K$ (so a user with 50 positives can still reach 1 at $K = 20$), averaged over users; NDCG@20 also rewards putting the loved shows first. The numbers in this table are on the 4,947 test users. The ranked row is the five candidate sources plus the ranker. The evaluation does not apply the stage 3 re-rank rules, so it is not exactly the list a user would see.
+
+<div className="[&_table]:text-[0.94rem] sm:[&_table]:text-base">
+
+| Method | <span className="sm:hidden">R@20</span><span className="hidden sm:inline">Recall@20</span> | NDCG@20 | <span className="sm:hidden">R@100</span><span className="hidden sm:inline">Recall@100</span> | <span className="sm:hidden">R@300</span><span className="hidden sm:inline">Recall@300</span> |
+| --- | --- | --- | --- | --- |
+| Most popular | 0.122 | 0.090 | 0.237 | 0.412 |
+| Seasonal popular | 0.134 | 0.101 | 0.216 | 0.280 |
+| <span className="whitespace-nowrap">Item-kNN</span> | 0.145 | 0.108 | 0.323 | 0.519 |
+| EASE | 0.210 | 0.158 | 0.394 | 0.579 |
+| <span className="whitespace-nowrap">Two-tower</span> | 0.200 | 0.151 | 0.396 | 0.598 |
+| Content similarity | 0.029 | 0.020 | 0.079 | 0.166 |
+| Franchise next | 0.064 | 0.047 | 0.096 | 0.099 |
+| **Sources + ranker** | **0.403** | **0.341** | **0.620** | **0.769** |
+
+</div>
+
+<LinePlot title="Recall at K on the 4,947 test users" xLabel="K (list length)" yLabel="Recall@K" logX series={[{ name: "Sources + ranker", points: [[20, 0.403], [100, 0.620], [300, 0.769]] }, { name: "EASE", points: [[20, 0.210], [100, 0.394], [300, 0.579]] }, { name: "Item-kNN", points: [[20, 0.145], [100, 0.323], [300, 0.519]] }, { name: "Most popular", points: [[20, 0.122], [100, 0.237], [300, 0.412]] }]} caption="Relative to the best single model, the ranker's lead is largest at K = 20, the length of list a person actually reads: 0.403 against EASE's 0.210, about 1.9 times. At K = 300 it is about 1.3 times. The two-tower is left out because its curve sits almost on top of EASE's (see the table)." />
+
+EASE and the two-tower are level on warm shows: EASE is slightly better at the top of the list, the two-tower slightly better deeper down. Content similarity and franchise-next are weak alone, but they are there to supply candidates the other sources miss, and the ranker decides when to trust them.
+
+**New shows.** To test cold start, the 939 shows that started in the four seasons before the cutoff were given no training rows, and every model was refitted. Each model then ranks only those 939 shows. 704 of them are among the targets of 3,457 test users, and the table scores only those targets:
+
+| Method | Recall@20 on new shows |
+| --- | --- |
+| Sources + ranker | 0.287 |
+| Two-tower | 0.206 |
+| Content similarity | 0.163 |
+| EASE, most popular | 0 (cannot score a show it has never seen) |
+
+## Three findings
+
+**1. Popularity inputs taught the item tower to bury new shows.** At first the item tower also received each show's popularity statistics: log popularity, mean score, completion and drop rates, and recent popularity. A show unseen in training always carries the "no interactions" values of these features, and in training those values only ever belonged to shows nobody watched. The tower learned the lesson exactly and put every new show near the bottom: cold recall@20 was 0.079. Raising the ID dropout to 0.8 did not help (0.078), because the problem was not the ID embedding. Removing the statistics from the tower raised cold recall@20 to 0.206, 2.6 times higher, for a small cost on warm shows (0.204 to 0.200). The ranker still sees the statistics, where they belong, and the ranker's cold recall@20 rose from 0.267 to 0.287.
+
+**2. The ranker roughly doubles EASE, and the leakage checks pass.** Recall@20 goes from 0.210 for EASE to 0.403 for the sources plus the ranker. The gain comes from signals the ID-based models do not have: time and quality, such as what was trending just before the cutoff and how well it was rated. A jump this large is exactly what leakage looks like, which is why every show statistic is computed only from pre-cutoff training rows and unaired shows are masked.
+
+**3. Data structure and logging habits leak into recommendations.** MyAnimeList links crossovers such as "Lupin III vs. Detective Conan" and "Conan vs. Kid vs. Yaiba" as side stories. Following those links fused Lupin III, Detective Conan and Yaiba into a single franchise of 127 entries, so one-per-franchise allowed only one of them. Franchise grouping now keeps crossovers apart. Separately, the ranker loved recaps and chibi specials, because completionists log them and the labels reward whatever gets logged. The re-rank filters them out: predicting what people log is not the same as knowing what is worth recommending.
+
+<Note>
+Evaluation is offline: recall on held-out lists, not an online test with real users choosing from these recommendations. The labels are what people logged, which carries a completionist bias (see finding 3). The ranked numbers are measured before the re-rank rules. Those rules remove recaps, extra entries of a franchise and near-duplicates that people do log, so the list a user actually sees would probably score lower. Accuracy costs breadth: the ranked top 20s together cover 8.2% of the catalogue, against 16.6% for EASE, probably because the recent-popularity feature pushes many users towards the same recent shows. The sample is 300,000 of about 8 million users. The demo in your browser runs only stage 1 retrieval for the 6,000 shows with the most MyAnimeList members: the real exported user tower (134 thousand weights, with exact GELU), int8-quantised item vectors and EASE's 50 largest weights per show, about 3 MB in total. It has no ranker and no re-rank, so its lists are not the full pipeline's.
+
+Data: user lists from the "Largest MyAnimeList User Dataset" (dousitekounarundarou, Kaggle), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); the demo's model files are derived from it and shared under the same licence, for non-commercial use. Show titles, scores, member counts and cover images come from MyAnimeList through its official API. This project is not affiliated with or endorsed by MyAnimeList.
+</Note>

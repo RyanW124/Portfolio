@@ -21,6 +21,8 @@ export const demos: Record<string, Entry> = {
   bandit: { title: "A toy contextual bandit: greedy, LinUCB and NeuralUCB on the same contexts", component: lazy(() => import("./BanditDemo")) },
   "vitucb-round": { title: "One round of ViT-UCB: predict, add a gradient bonus, pick, observe, update", component: lazy(() => import("./vitucb/RoundDiagram")) },
   "vitucb-testing": { title: "How ViT-UCB is being tested: the stages of the testing design", component: lazy(() => import("./vitucb/TestingPipeline")) },
+  animerec: { title: "A two-tower recommender running in your browser: build a list, get recommendations", component: lazy(() => import("./AnimeRecDemo")) },
+  "animerec-pipeline": { title: "The full pipeline: candidate sources, ranker and re-rank, with offline results", component: lazy(() => import("./animerec/PipelineDemo")) },
 };
 
 export type DemoId = keyof typeof demos;

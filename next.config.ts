@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
           source: "/Ryan_Wong_Resume.pdf",
           destination: "https://jjefuzfn66yfgovv.public.blob.vercel-storage.com/Ryan_Wong_Resume.pdf",
         },
+        // Anime cover art for the recommender demo, proxied so it is same-origin: the COEP
+        // header set in headers() below blocks <img> from cdn.myanimelist.net, which sends no CORP header.
+        {
+          source: "/mal-img/:path*",
+          destination: "https://cdn.myanimelist.net/images/anime/:path*",
+        },
       ],
     };
   },
