@@ -467,14 +467,15 @@ export function ListPanel({
             />
           ))}
           {rows.length < list.length && (
-            <li className="py-2">
+            <li className="py-2 text-center">
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="h-8 w-full rounded-full border-[2px] border-ink text-[0.8rem] font-bold transition-colors hover:bg-sun-tint"
+                className="h-8 rounded-full border-[2px] border-ink px-4 text-[0.8rem] font-bold whitespace-nowrap transition-colors hover:bg-sun-tint"
               >
-                Show all {fmt(list.length)} (the two-tower reads the newest {fmt(ROW_CAP)})
+                Show all {fmt(list.length)} shows
               </button>
+              <p className="mt-1 text-[0.74rem] leading-snug text-ink-soft">The two-tower reads the newest {fmt(ROW_CAP)}.</p>
             </li>
           )}
           {/* fade at the bottom edge when the list scrolls */}

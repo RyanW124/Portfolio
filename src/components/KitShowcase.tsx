@@ -12,6 +12,16 @@ import { GitHubLink } from "./GitHubLink";
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
+ * Largest font size at which a title's longest word still fits its column: 100cqi over the word's
+ * width in em (characters times 0.62, a little above the display face's widest measured average,
+ * about 0.6). Titles with short words keep the full display size.
+ */
+const longestWord = (title: string) => Math.max(...title.split(/\s+/).map((w) => w.length));
+const fitTitle = (title: string) => ({ "--fit": `calc(100cqi / ${(longestWord(title) * 0.62).toFixed(2)})` }) as React.CSSProperties;
+/** Tab minimum width (sm and up) that keeps the title's longest word inside the tab. */
+const tabMin = (title: string) => `max(190px, calc(${(longestWord(title) * 0.62).toFixed(2)} * 1.05rem + 84px))`;
+
+/**
  * The first viewport: one experiment card at a time (color panel + live demo),
  * with the rest of the kit as index tabs underneath.
  */
@@ -39,8 +49,11 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
         className="ink-box grid overflow-hidden bg-paper lg:min-h-[clamp(540px,calc(100svh-210px),680px)] lg:grid-cols-[minmax(340px,36%)_1fr] lg:grid-rows-[auto_1fr]"
       >
         {/* Title block. On phones the demo follows it directly so it lands in the first screen. */}
-        <div className="px-5 pt-5 pb-5 sm:px-8 sm:pt-8 lg:col-start-1 lg:row-start-1 lg:border-r-[3px] lg:border-ink lg:pb-0" style={{ background: c.bg, color: c.on }}>
-          <h1 className="font-display text-[2.1rem] leading-[1] font-extrabold sm:text-display">
+        <div className="@container px-5 pt-5 pb-5 sm:px-8 sm:pt-8 lg:col-start-1 lg:row-start-1 lg:border-r-[3px] lg:border-ink lg:pb-0" style={{ background: c.bg, color: c.on }}>
+          <h1
+            className="font-display text-[length:min(2.1rem,var(--fit))] leading-[1] font-extrabold hyphens-auto sm:text-[length:min(var(--text-display),var(--fit))]"
+            style={fitTitle(e.title)}
+          >
             <span className="sr-only">Experiment </span>
             <span className="mr-[0.22em] tabular-nums font-light">{pad(e.number)}</span>
             {e.title}
@@ -98,17 +111,19 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
               tabIndex={on ? 0 : -1}
               onClick={() => setIdx(i)}
               onKeyDown={(ev) => onKey(ev, i)}
-              style={{ background: xc.bg, color: xc.on, "--tab-bg": xc.bg } as React.CSSProperties}
+              style={{ background: xc.bg, color: xc.on, "--tab-bg": xc.bg, "--tab-min": tabMin(x.title) } as React.CSSProperties}
               data-edge={[i === 0 && "start", i === experiments.length - 1 && "end"].filter(Boolean).join(" ") || undefined}
               className={[
-                "flex items-start gap-2.5 rounded-[var(--radius-kit)] border-[3px] border-ink px-3 py-3 text-left transition-[padding,margin] duration-200 ease-[var(--ease-out-expo)] sm:min-w-[190px] sm:flex-1 sm:px-4",
+                "flex items-start gap-2.5 rounded-[var(--radius-kit)] border-[3px] border-ink px-3 py-3 text-left transition-[padding,margin] duration-200 ease-[var(--ease-out-expo)] sm:min-w-[var(--tab-min)] sm:flex-1 sm:px-4",
+                // On phones a title with a very long word takes the whole row of the two-column grid.
+                longestWord(x.title) >= 12 ? "col-span-2 sm:col-span-1" : "",
                 on
                   ? "folder-tab outline-[3px] outline-offset-2 outline-ink sm:rounded-t-none sm:border-t-0 sm:pt-4 sm:pb-5 sm:outline-0"
                   : "sm:mt-3 sm:hover:mt-2",
               ].join(" ")}
             >
               <span className="num pt-0.5 text-[0.85rem] font-bold">{pad(x.number)}</span>
-              <span className="font-display text-[0.98rem] leading-tight font-bold sm:text-[1.05rem]">{x.title}</span>
+              <span className="min-w-0 font-display text-[0.98rem] leading-tight font-bold hyphens-auto [overflow-wrap:anywhere] sm:text-[1.05rem]">{x.title}</span>
             </button>
           );
         })}
