@@ -1,7 +1,7 @@
 /**
  * POST /api/track: the browser's counters (src/lib/track.ts; stored by src/lib/demoRunStore.ts).
  *   {"kind": "run",  "id": <demo>, "page"?: <page key>, "backend"?: <cube backend>}
- *   {"kind": "fail", "id": <demo>, "failure": <failure>}
+ *   {"kind": "fail", "id": <demo>, "failure": <failure>, "page"?: <page key>, "message"?: <error text>}
  *   {"kind": "view", "page": <page key>}
  *
  * Guards against inflated counts:
@@ -18,6 +18,7 @@ import { SlidingWindowLimiter } from "@/lib/animerec/malImport";
 import { clientKeyFromHeaders } from "@/lib/clientIp";
 import { PAGE_KEY_RE, isCubeBackend, isDemoRunId, isFailure } from "@/lib/demoRuns";
 import { isBot, recordFailure, recordRun, recordView } from "@/lib/demoRunStore";
+import { segmentOf } from "@/lib/segments";
 import { getExperiments } from "@/lib/projects";
 
 export const dynamic = "force-dynamic";
@@ -44,22 +45,25 @@ export async function POST(req: Request) {
     return bad("bad_request");
   }
 
+  const seg = segmentOf(req.headers);
   let record: (who: string) => Promise<unknown>;
   if (body.kind === "run") {
     const { id, page, backend } = body;
     if (!isDemoRunId(id)) return bad("unknown_demo");
     if (page !== undefined && !isPage(page)) return bad("unknown_page");
     if (backend !== undefined && (id !== "cube-solve" || !isCubeBackend(backend))) return bad("unknown_backend");
-    record = (who) => recordRun(id, (page as string | undefined) ?? null, (backend as string | undefined) ?? null, who);
+    record = (who) => recordRun(id, (page as string | undefined) ?? null, (backend as string | undefined) ?? null, who, seg);
   } else if (body.kind === "fail") {
-    const { id, failure } = body;
+    const { id, failure, page, message } = body;
     if (!isDemoRunId(id)) return bad("unknown_demo");
     if (!isFailure(failure)) return bad("unknown_failure");
-    record = (who) => recordFailure(id, failure, who);
+    if (page !== undefined && !isPage(page)) return bad("unknown_page");
+    if (message !== undefined && (typeof message !== "string" || message.length > 2000)) return bad("bad_message");
+    record = (who) => recordFailure(id, failure, who, seg, (page as string | undefined) ?? null, (message as string | undefined) ?? null);
   } else if (body.kind === "view") {
     const { page } = body;
     if (!isPage(page)) return bad("unknown_page");
-    record = (who) => recordView(page, who, req.headers.get("user-agent") ?? "");
+    record = (who) => recordView(page, who, req.headers.get("user-agent") ?? "", seg);
   } else {
     return bad("unknown_kind");
   }

@@ -32,9 +32,23 @@ export function reportDemoRun(id: DemoRunId, backend?: CubeBackend): void {
   send(`run:${id}`, body);
 }
 
-/** A demo going wrong (see FAILURES in demoRuns.ts). */
-export function reportDemoFailure(id: DemoRunId, failure: Failure): void {
-  send(`fail:${id}:${failure}`, { kind: "fail", id, failure });
+/** A demo going wrong (see FAILURES in demoRuns.ts), with the error message when there is one. */
+export function reportDemoFailure(id: DemoRunId, failure: Failure, message?: string): void {
+  const page = currentPage();
+  const body: Record<string, string> = { kind: "fail", id, failure };
+  if (page) body.page = page;
+  if (message) body.message = message.slice(0, 2000);
+  send(`fail:${id}:${failure}`, body);
+}
+
+/** "Name: message" plus the first lines of the stack, for a thrown value of any kind. */
+export function describeError(err: unknown): string {
+  if (err instanceof Error) {
+    const head = `${err.name}: ${err.message}`;
+    const frames = (err.stack ?? "").split("\n").filter((l) => /^\s*at |@/.test(l)).slice(0, 3).map((l) => l.trim());
+    return [head, ...frames].join("\n");
+  }
+  return String(err);
 }
 
 /** A visit to the current page, if it is one that is counted (home or an experiment). */
