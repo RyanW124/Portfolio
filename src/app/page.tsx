@@ -7,6 +7,7 @@ import { WipTag } from "@/components/WipTag";
 import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
 import { EmailButton } from "@/components/EmailButton";
+import { SideQuests } from "@/components/SideQuests";
 import fs from "node:fs";
 import path from "node:path";
 import { site } from "../../site.config";
@@ -71,6 +72,8 @@ export default function Home() {
           </ol>
         </div>
       </section>
+
+      <SideQuests />
 
       <section id="about" aria-labelledby="about-title" className="mx-auto mt-28 max-w-[1344px] scroll-mt-8 px-5 sm:px-8">
         <div className="ink-box grid overflow-hidden lg:grid-cols-[minmax(240px,0.34fr)_1fr]">
