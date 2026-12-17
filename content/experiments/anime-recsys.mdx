@@ -1,8 +1,8 @@
 ---
-title: Two towers and a ranker for anime
+title: Anime Recommendation
 summary: Pick a few anime you have seen and a two-tower network trained on 30 million MyAnimeList list entries recommends more, in your browser, next to EASE and a map of 6,000 shows.
 area: Recommender systems
-date: 2026-12-16
+date: 2023-12-01
 color: mint
 demo: animerec
 featured: false
@@ -13,7 +13,7 @@ needs:
   - A LightGBM ranker
 ---
 
-<Demo id="animerec" caption="Pick a taste profile, or search for shows you have seen and score them. The two-tower picks come from the real trained user tower, run in your browser on your list. EASE's come from each show's 50 largest item-to-item weights. Choose Compare to see the two lists side by side: shared picks are filled. Then open Taste map: each dot is one of the 6,000 shows with the most MyAnimeList members, placed by a t-SNE of the model's item vectors, so nearby dots are shows the model treats as alike. 'Because you liked' names the show on your list closest to the pick; the two-tower itself reads the whole list. This is stage 1 only: no ranker and no re-rank. Show data and covers come from MyAnimeList; this project is not affiliated with MyAnimeList." />
+<Demo id="animerec" caption="Pick a taste profile, search for shows you have seen and score them, or import a public MyAnimeList list by username. The two-tower picks come from the real trained user tower, run in your browser on your list. EASE's come from each show's 50 largest item-to-item weights. Choose Compare to see the two lists side by side: shared picks are filled. Then open Taste map: each dot is one of the 6,000 shows with the most MyAnimeList members, placed by a t-SNE of the model's item vectors, so nearby dots are shows the model treats as alike. 'Because you liked' names the show on your list closest to the pick; the two-tower itself reads your 300 most recent entries, as in training, and EASE reads them all. This is stage 1 only: no ranker and no re-rank. Show data and covers come from MyAnimeList; this project is not affiliated with MyAnimeList." />
 
 You have finished a handful of shows, loved some and dropped others. Of the 24,678 shows in the catalogue, which should you start next? And what if the best answer aired last season, so almost nobody has rated it yet?
 
@@ -134,5 +134,5 @@ EASE and the two-tower are level on warm shows: EASE is slightly better at the t
 <Note>
 Evaluation is offline: recall on held-out lists, not an online test with real users choosing from these recommendations. The labels are what people logged, which carries a completionist bias (see finding 3). The ranked numbers are measured before the re-rank rules. Those rules remove recaps, extra entries of a franchise and near-duplicates that people do log, so the list a user actually sees would probably score lower. Accuracy costs breadth: the ranked top 20s together cover 8.2% of the catalogue, against 16.6% for EASE, probably because the recent-popularity feature pushes many users towards the same recent shows. The sample is 300,000 of about 8 million users. The demo in your browser runs only stage 1 retrieval for the 6,000 shows with the most MyAnimeList members: the real exported user tower (134 thousand weights, with exact GELU), int8-quantised item vectors and EASE's 50 largest weights per show, about 3 MB in total. It has no ranker and no re-rank, so its lists are not the full pipeline's.
 
-Data: user lists from the "Largest MyAnimeList User Dataset" (dousitekounarundarou, Kaggle), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); the demo's model files are derived from it and shared under the same licence, for non-commercial use. Show titles, scores, member counts and cover images come from MyAnimeList through its official API. This project is not affiliated with or endorsed by MyAnimeList.
+Data: user lists from the "Largest MyAnimeList User Dataset" (dousitekounarundarou, Kaggle), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/); the demo's model files are derived from it and shared under the same licence, for non-commercial use. Show titles, scores, member counts and cover images come from MyAnimeList through its official API, and so do imported lists, which are passed to your browser and not stored. This project is not affiliated with or endorsed by MyAnimeList.
 </Note>

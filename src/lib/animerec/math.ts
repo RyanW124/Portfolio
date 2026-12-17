@@ -15,7 +15,7 @@
  */
 
 export type Status = "completed" | "watching" | "on_hold" | "dropped" | "plan_to_watch";
-/** One list entry: i = local show index, score 0 (unscored) or 1..10. */
+/** One list entry: i = local show index, score 0 (unscored) or 1..10. Lists are newest first. */
 export type Entry = { i: number; status: Status; score: number };
 export type Show = {
   i: number;
@@ -244,6 +244,8 @@ function tensor<T>(data: AnimeRecData, name: string, ctor: TypedArrayCtor<T>): T
 }
 
 const DEFAULT_STATUS_EMB: Record<Status, number> = { watching: 1, completed: 2, on_hold: 3, dropped: 4, plan_to_watch: 5 };
+/** The user tower reads at most this many entries: training fed it each user's 300 most recent. */
+export const MAX_HISTORY = 300;
 /** Statuses that count as a positive signal for EASE (the training input used the same set). */
 const EASE_STATUSES = new Set<Status>(["watching", "completed", "on_hold"]);
 
@@ -358,7 +360,8 @@ export function buildAnimeRec(data: AnimeRecData): AnimeRec {
 
   // ---- two-tower user tower
   function userVector(raw: Entry[]): Float32Array | null {
-    const entries = clean(raw);
+    // Lists are newest first; like the trained model, read only the most recent entries.
+    const entries = clean(raw).slice(0, MAX_HISTORY);
     if (!entries.length) return null;
     const pooled = new Float64Array(D);
     const x = new Float64Array(D);

@@ -102,8 +102,14 @@ export const fmtScore = (x: number) => (x > 0 ? x.toFixed(2) : "–");
 
 export const MODEL_NAME: Record<ModelName, string> = { two_tower: "Two-tower", ease: "EASE" };
 
-export const STATUS_LABEL: Partial<Record<Status, string>> = { completed: "Completed", watching: "Watching", dropped: "Dropped" };
-export const LIST_STATUSES: Status[] = ["completed", "watching", "dropped"];
+export const STATUS_LABEL: Record<Status, string> = {
+  completed: "Completed",
+  watching: "Watching",
+  on_hold: "On hold",
+  dropped: "Dropped",
+  plan_to_watch: "Plan to watch",
+};
+export const LIST_STATUSES: Status[] = ["completed", "watching", "on_hold", "dropped", "plan_to_watch"];
 
 /** Whether a list entry reads as "liked" (the engine's rule for picking the because-entry). */
 export const liked = (e: Entry) => e.status !== "dropped" && e.status !== "plan_to_watch" && (e.score === 0 || e.score >= 6);

@@ -1,10 +1,13 @@
 "use client";
 /**
  * "Your list": a title search with a keyboard typeahead, the list itself (score, status,
- * remove) and the taste-profile presets. Everything the recommenders read lives here.
+ * remove), the taste-profile presets and the MyAnimeList import. Everything the recommenders
+ * read lives here.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AnimeRec, Entry, Status } from "@/lib/animerec/engine";
+import { MAX_HISTORY } from "@/lib/animerec/math";
+import { USERNAME_RE, toDemoList, type MalErrorResponse, type MalListResponse } from "@/lib/animerec/malImport";
 import { Cover, LIST_STATUSES, STATUS_LABEL, metaLine } from "./shared";
 
 /** The preset whose entries match the list exactly, if any. */
@@ -217,6 +220,117 @@ function SearchBox({
   );
 }
 
+const fmt = (n: number) => n.toLocaleString("en-US");
+/** Rows shown before "Show all": the user tower's history length, so the visible rows are what it reads. */
+const ROW_CAP = MAX_HISTORY;
+
+/**
+ * Import a public MyAnimeList list by username, through this site's server route
+ * (src/app/api/animerec/mal-list/route.ts, which holds the MAL Client ID and the rate limits).
+ * The imported list replaces the current one; shows outside the 6,000 are skipped.
+ */
+function MalImport({ rec, setList }: { rec: AnimeRec; setList: (next: Entry[], why: string) => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // Whether the error is about the name itself (so the input is marked invalid), not the service.
+  const [badName, setBadName] = useState(false);
+  const id = useId();
+  const noteId = `${id}-note`;
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    const user = name.trim();
+    if (busy) return;
+    if (!USERNAME_RE.test(user)) {
+      setError("Enter a MyAnimeList username: 2 to 16 letters, digits, _ or -.");
+      setBadName(true);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setBadName(false);
+    const ctl = new AbortController();
+    abort.current = ctl;
+    try {
+      const res = await fetch(`/api/animerec/mal-list?user=${encodeURIComponent(user)}`, { signal: ctl.signal, cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as MalListResponse | MalErrorResponse | null;
+      if (!res.ok || !body || "error" in body) {
+        if (body && "error" in body) {
+          setBadName(body.error === "bad_username" || body.error === "not_found");
+          const wait = body.retryAfter ? ` Try again in ${body.retryAfter < 90 ? `${body.retryAfter} s` : `${Math.ceil(body.retryAfter / 60)} min`}.` : "";
+          setError(body.retryAfter ? body.message.replace(/ Try again.*$/, "") + wait : body.message);
+        } else setError(`The import failed (HTTP ${res.status}).`);
+        return;
+      }
+      const total = body.entries.length;
+      const { list, skipped } = toDemoList(body.entries, rec.byId);
+      if (!total) {
+        setError(`${body.user}'s list is empty.`);
+        return;
+      }
+      if (!list.length) {
+        setError(`None of the ${fmt(total)} shows on ${body.user}'s list are among the 6,000 in this demo.`);
+        return;
+      }
+      const parts = [`Imported ${body.user}'s list: ${fmt(list.length)} of ${fmt(total)}${body.truncated ? "+" : ""} shows`];
+      if (skipped) parts.push(`, ${fmt(skipped)} not among the demo's 6,000`);
+      setList(list, `${parts.join("")}.`);
+      setName("");
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") setError("Couldn't reach the import. Check your connection and try again.");
+    } finally {
+      if (abort.current === ctl) {
+        abort.current = null;
+        setBusy(false);
+      }
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-3" noValidate>
+      <label htmlFor={id} className="mb-1.5 block text-[0.82rem] font-bold">
+        Or import your MyAnimeList list
+      </label>
+      <div className="flex gap-1.5">
+        <input
+          id={id}
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="MAL username"
+          aria-describedby={error ? `${noteId} ${id}-error` : noteId}
+          aria-invalid={badName ? true : undefined}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (error) setError("");
+            setBadName(false);
+          }}
+          className="h-9 min-w-0 flex-1 rounded-full border-[2.5px] border-ink bg-paper px-3 text-[0.9rem] placeholder:text-ink-soft"
+        />
+        <button
+          type="submit"
+          disabled={busy || !name.trim()}
+          className="h-9 shrink-0 rounded-full border-[2.5px] border-ink bg-tomato px-3.5 text-[0.84rem] font-bold text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-[#ff7363] active:translate-y-px disabled:cursor-not-allowed disabled:border-ink-faint disabled:bg-paper disabled:text-ink-soft disabled:active:translate-y-0"
+        >
+          {busy ? "Importing…" : "Import"}
+        </button>
+      </div>
+      <p id={noteId} className="mt-1 text-[0.74rem] leading-snug text-ink-soft">
+        Public lists only, via the MyAnimeList API. Replaces the list above; nothing is stored.
+      </p>
+      <p id={`${id}-error`} role="alert" className="text-[0.8rem] leading-snug font-bold empty:hidden">
+        {error}
+      </p>
+    </form>
+  );
+}
+
 const SELECT =
   "h-8 rounded-full border-[2px] border-ink bg-paper pl-2 pr-1 text-[0.8rem] font-bold hover:bg-sun-tint cursor-pointer";
 
@@ -308,6 +422,9 @@ export function ListPanel({
   addNote?: AddNote | null;
 }) {
   const headingId = useId();
+  // A long imported list renders its newest ROW_CAP rows until the reader asks for the rest.
+  const [showAll, setShowAll] = useState(false);
+  const rows = showAll ? list : list.slice(0, ROW_CAP);
   const add = (i: number) => {
     const s = rec.shows[i];
     if (list.some((e) => e.i === i)) {
@@ -334,7 +451,7 @@ export function ListPanel({
       <SearchBox rec={rec} list={list} onAdd={add} inputId={searchId} note={addNote} />
       {list.length > 0 ? (
         <ul aria-labelledby={headingId} className="list-none [&>li]:mt-0 -mx-1 min-h-[120px] flex-1 overflow-y-auto px-1 lg:min-h-0">
-          {list.map((e, k) => (
+          {rows.map((e, k) => (
             <ListRow
               key={e.i}
               rec={rec}
@@ -349,6 +466,17 @@ export function ListPanel({
               onRemove={() => setList(list.filter((x) => x.i !== e.i), `Removed ${rec.shows[e.i].name}.`)}
             />
           ))}
+          {rows.length < list.length && (
+            <li className="py-2">
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="h-8 w-full rounded-full border-[2px] border-ink text-[0.8rem] font-bold transition-colors hover:bg-sun-tint"
+              >
+                Show all {fmt(list.length)} (the two-tower reads the newest {fmt(ROW_CAP)})
+              </button>
+            </li>
+          )}
           {/* fade at the bottom edge when the list scrolls */}
           <li aria-hidden="true" className="pointer-events-none sticky bottom-0 h-5" style={{ background: "linear-gradient(to top, var(--color-paper), transparent)" }} />
         </ul>
@@ -359,6 +487,7 @@ export function ListPanel({
       )}
       <div className="border-t-[1.5px] border-ink-faint pt-3">
         <PresetChips rec={rec} list={list} onPick={onPreset} />
+        <MalImport rec={rec} setList={setList} />
       </div>
     </div>
   );
