@@ -2,7 +2,7 @@ import type { SideQuest } from "../src/lib/sideQuests";
 
 /**
  * Smaller projects shown in the "Side quests" section of the home page, in any order
- * (the page sorts newest first). The section is hidden while this list is empty.
+ * (the page sorts newest first). While it is empty the section shows an "empty for now" card.
  *
  * Example:
  *   {
@@ -13,13 +13,4 @@ import type { SideQuest } from "../src/lib/sideQuests";
  *     links: [{ label: "GitHub", href: "https://github.com/you/tiny-gpt" }],
  *   },
  */
-export const sideQuests: SideQuest[] = [
-  {
-    name: "RegMem",
-    blurb:
-      "Regression tests for agent memory: every update to a capped memory must pass item-linked tests, which kept exception facts around and raised conditional accuracy by 10 points on MemConflict. CMSC 848N course project with Pranav Kulkarni and Ojas Jagtap.",
-    year: 2026,
-    tags: ["LLM agents", "Memory", "Qwen3-8B"],
-    links: [{ label: "GitHub", href: "https://github.com/RyanW124/RegMem" }],
-  },
-];
+export const sideQuests: SideQuest[] = [];

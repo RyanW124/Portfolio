@@ -1,13 +1,12 @@
 import { sideQuests, yearSpan } from "@/lib/sideQuests";
 import { kitColors, type KitColor } from "@/lib/colors";
 import { Icon } from "./Icon";
+import { EmptyBoxArt } from "./EmptyBoxArt";
 
 const STRIPES: KitColor[] = ["sun", "cobalt", "tomato", "mint", "bubble"];
 
-/** Home-page section for smaller projects (content/side-quests.ts). Renders nothing when empty. */
+/** Home-page section for smaller projects (content/side-quests.ts), with a playful empty state. */
 export function SideQuests() {
-  if (sideQuests.length === 0) return null;
-
   return (
     <section id="side-quests" aria-labelledby="side-quests-title" className="mx-auto mt-28 max-w-[1344px] scroll-mt-8 px-5 sm:px-8">
       <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(240px,0.34fr)_1fr]">
@@ -15,6 +14,15 @@ export function SideQuests() {
           <h2 id="side-quests-title" className="font-display text-title font-extrabold">Side quests</h2>
           <p className="mt-4 max-w-[34ch] text-lede text-ink-soft">Smaller things I have built along the way: tools, hacks and one-off projects.</p>
         </div>
+        {sideQuests.length === 0 ? (
+          <div className="flex flex-col items-center gap-x-8 gap-y-2 rounded-[var(--radius-kit)] border-[3px] border-dashed border-ink bg-paper px-6 py-8 text-center sm:flex-row sm:text-left">
+            <EmptyBoxArt className="w-[200px] shrink-0 sm:w-[220px]" />
+            <div>
+              <p className="font-display text-[1.6rem] leading-tight font-extrabold">Oops, empty for now.</p>
+              <p className="mt-2 max-w-[38ch] text-ink-soft">Nothing in the box yet. The next small project lands here, so check back soon.</p>
+            </div>
+          </div>
+        ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {sideQuests.map((q, i) => {
             const links = q.links ?? [];
@@ -73,6 +81,7 @@ export function SideQuests() {
             );
           })}
         </ul>
+        )}
       </div>
     </section>
   );

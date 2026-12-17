@@ -144,6 +144,11 @@
     }
   }
 
+  @keyframes peek {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
