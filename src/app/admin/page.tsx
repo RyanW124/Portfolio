@@ -1,14 +1,19 @@
 /**
  * /admin: the site owner's page. Signed out it shows only the sign-in form (key: ADMIN_KEY);
- * signed in it shows the résumé (replace or restore it) and the demo-run counts. Not linked
+ * signed in it shows a health check, the résumé (replace or restore it), visits and demo runs,
+ * demo failures and the admin activity log. Not linked
  * from the site and not indexed.
  */
 import type { Metadata } from "next";
 import { isAdmin } from "@/lib/adminSession";
-import type { Namespace } from "@/lib/demoRunStore";
+import { Suspense, type ReactNode } from "react";
+import { readStats, readUniques, type Namespace } from "@/lib/demoRunStore";
+import { getExperiments } from "@/lib/projects";
 import { archivedResumes, blobConfigured, currentResume, type ResumeInfo } from "@/lib/resumeBlob";
 import { logout, restore } from "./actions";
-import { DemoRuns } from "./DemoRuns";
+import { Activity } from "./Activity";
+import { Health } from "./Health";
+import { BackendsTable, FailuresTable, PagesTable, RunsTable, VisitorsPanel } from "./Stats";
 import { LoginForm } from "./LoginForm";
 import { ResumeUpload } from "./ResumeUpload";
 
@@ -29,7 +34,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
     <header className="ink-box flex flex-wrap items-end justify-between gap-4 bg-mint p-5 text-ink sm:p-8">
       <div>
         <h1 className="font-display text-[2.1rem] leading-[1] font-extrabold sm:text-display">Admin</h1>
-        <p className="mt-4 max-w-[52ch] text-[1.05rem]">{signedIn ? "Résumé and demo runs." : "Sign in with the admin key."}</p>
+        <p className="mt-4 max-w-[52ch] text-[1.05rem]">{signedIn ? "Health, résumé, visitors and demos, and who signed in." : "Sign in with the admin key."}</p>
       </div>
       {signedIn && (
         <form action={logout}>
@@ -91,6 +96,18 @@ async function Resume() {
   );
 }
 
+function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="mt-14 scroll-mt-6">
+      <h2 id={id} className="font-display text-title font-extrabold">
+        {title}
+        {note && <span className="ml-3 align-middle font-sans text-[0.9rem] font-bold text-ink-soft">{note}</span>}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 export default async function AdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const signedIn = await isAdmin();
   if (!signedIn) {
@@ -102,17 +119,71 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
   const ns: Namespace = one((await searchParams).env) === "dev" ? "dev" : "prod";
+  let stats: Awaited<ReturnType<typeof readStats>> = null;
+  let uniques: Awaited<ReturnType<typeof readUniques>> = null;
+  let statsError = "";
+  try {
+    [stats, uniques] = await Promise.all([readStats(ns, 30), readUniques(ns, ["home", ...getExperiments().map((e) => e.slug)], 30)]);
+  } catch (err) {
+    statsError = err instanceof Error ? err.message : "Could not read the counters.";
+  }
+  const noStats = <p className="mt-4 font-bold">{statsError || "The counter store is not configured in this environment (no KV_REST_API_URL / KV_REST_API_TOKEN)."}</p>;
+  const sections: [string, string][] = [
+    ["health", "Health"],
+    ["resume", "Résumé"],
+    ["visitors", "Visitors"],
+    ["pages", "Pages"],
+    ["demo-runs", "Demo runs"],
+    ["failures", "Failures"],
+    ["cube", "Cube solver"],
+    ["activity", "Activity"],
+  ];
   return (
     <div className="mx-auto max-w-[1344px] px-5 sm:px-8">
       <Header signedIn />
-      <section aria-labelledby="resume" className="mt-10">
-        <h2 id="resume" className="font-display text-title font-extrabold">Résumé</h2>
+      <nav aria-label="On this page" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-bold">
+        {sections.map(([id, label]) => (
+          <a key={id} href={`#${id}`}>{label}</a>
+        ))}
+        <span className="ml-auto flex flex-wrap gap-2" role="group" aria-label="Which counts">
+          {(["prod", "dev"] as const).map((env) => (
+            <a
+              key={env}
+              href={env === "dev" ? "/admin?env=dev" : "/admin"}
+              aria-current={env === ns ? "page" : undefined}
+              className={`inline-flex h-9 items-center rounded-full border-[2.5px] border-ink px-4 text-[0.92rem] no-underline ${env === ns ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-sun-tint"}`}
+            >
+              {env === "prod" ? "Production" : "Dev and previews"}
+            </a>
+          ))}
+        </span>
+      </nav>
+      <Section id="health" title="Health">
+        <Suspense fallback={<p className="mt-4">Running checks…</p>}>
+          <Health />
+        </Suspense>
+      </Section>
+      <Section id="resume" title="Résumé">
         <Resume />
-      </section>
-      <section aria-labelledby="demo-runs" className="mt-14">
-        <h2 id="demo-runs" className="font-display text-title font-extrabold">Demo runs</h2>
-        <DemoRuns ns={ns} />
-      </section>
+      </Section>
+      <Section id="visitors" title="Unique visitors" note={ns === "dev" ? "Dev and previews" : undefined}>
+        {uniques ? <VisitorsPanel u={uniques} /> : noStats}
+      </Section>
+      <Section id="pages" title="Pages" note={ns === "dev" ? "Dev and previews" : undefined}>
+        {stats ? <PagesTable stats={stats} uniques={uniques} /> : noStats}
+      </Section>
+      <Section id="demo-runs" title="Demo runs" note={ns === "dev" ? "Dev and previews" : undefined}>
+        {stats ? <RunsTable stats={stats} /> : noStats}
+      </Section>
+      <Section id="failures" title="Failures" note={ns === "dev" ? "Dev and previews" : undefined}>
+        {stats ? <FailuresTable stats={stats} /> : noStats}
+      </Section>
+      <Section id="cube" title="How the cube solver ran" note={ns === "dev" ? "Dev and previews" : undefined}>
+        {stats ? <BackendsTable stats={stats} /> : noStats}
+      </Section>
+      <Section id="activity" title="Activity" note={ns === "dev" ? "Dev and previews" : undefined}>
+        <Activity ns={ns} />
+      </Section>
     </div>
   );
 }

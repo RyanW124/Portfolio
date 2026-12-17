@@ -12,6 +12,7 @@ import { SampleTag } from "@/components/SampleTag";
 import { WipTag } from "@/components/WipTag";
 import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
+import { TrackPageView } from "@/components/TrackPageView";
 
 export function generateStaticParams() {
   return getExperiments().map((e) => ({ slug: e.slug }));
@@ -33,6 +34,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
 
   return (
     <article className="mx-auto max-w-[1344px] px-5 sm:px-8">
+      <TrackPageView />
       <header className="ink-box grid overflow-hidden lg:grid-cols-[1fr_minmax(280px,0.38fr)]" style={{ background: c.bg, color: c.on }}>
         <div className="p-5 sm:p-8">
           <h1 className="max-w-[22ch] font-display text-[2.1rem] leading-[1] font-extrabold sm:text-title lg:text-[3.25rem]">

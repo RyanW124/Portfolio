@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SlidingWindowLimiter } from "@/lib/animerec/malImport";
 import { endSession, isAdmin, keyMatches, startSession } from "@/lib/adminSession";
-import { archivedResumes, restoreResume } from "@/lib/resumeBlob";
+import { archivedResumes, currentResume, restoreResume } from "@/lib/resumeBlob";
+import { logAdmin } from "@/lib/adminLog";
 import { clientKeyFromHeaders } from "@/lib/clientIp";
 
 /** Sign-in attempts per address, per server instance (the key is 32 random characters; this only slows a script). */
@@ -20,12 +21,17 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   const wait = attempts.take(who);
   if (wait > 0) return { error: `Too many attempts. Try again in ${Math.ceil(wait / 1000)} seconds.` };
   const key = form.get("key");
-  if (typeof key !== "string" || !keyMatches(key.trim())) return { error: "That key is not right." };
+  if (typeof key !== "string" || !keyMatches(key.trim())) {
+    await logAdmin("sign-in-failed");
+    return { error: "That key is not right." };
+  }
   await startSession();
+  await logAdmin("sign-in");
   redirect("/admin");
 }
 
 export async function logout(): Promise<void> {
+  if (await isAdmin()) await logAdmin("sign-out");
   await endSession();
   redirect("/admin");
 }
@@ -35,8 +41,16 @@ export async function restore(form: FormData): Promise<void> {
   if (!(await isAdmin())) redirect("/admin");
   const url = form.get("url");
   if (typeof url !== "string") return;
-  const known = (await archivedResumes(100)).some((a) => a.url === url);
-  if (!known) return;
+  const archived = (await archivedResumes(100)).find((a) => a.url === url);
+  if (!archived) return;
   await restoreResume(url);
+  await logAdmin("resume-restore", `version of ${archived.uploadedAt.toISOString()}, ${Math.round(archived.size / 1024)} KB`);
   revalidatePath("/admin");
+}
+
+/** Logs a finished résumé upload (the upload itself goes from the browser straight to Blob). */
+export async function recordResumeUpload(): Promise<void> {
+  if (!(await isAdmin())) return;
+  const cur = await currentResume().catch(() => null);
+  await logAdmin("resume-upload", cur ? `${Math.round(cur.size / 1024)} KB` : undefined);
 }

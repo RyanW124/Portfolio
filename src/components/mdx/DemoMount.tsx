@@ -1,8 +1,8 @@
 "use client";
-import { Suspense } from "react";
+import { Component, Suspense, type ReactNode } from "react";
 import { demos } from "@/demos/registry";
 import { isDemoRunId, type DemoRunId } from "@/lib/demoRuns";
-import { reportDemoRun } from "@/lib/reportDemoRun";
+import { reportDemoFailure, reportDemoRun } from "@/lib/track";
 
 function Loading({ title }: { title: string }) {
   return (
@@ -10,6 +10,30 @@ function Loading({ title }: { title: string }) {
       <p><span className="font-bold text-ink">{title}</span><br />Loading the demo…</p>
     </div>
   );
+}
+
+/** Keeps one broken demo (a render error, or its code chunk failing to load) from taking the page down, and reports it. */
+class DemoBoundary extends Component<{ id: DemoRunId; title: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err: unknown) {
+    console.error(`demo "${this.props.id}" crashed`, err);
+    reportDemoFailure(this.props.id, "crash");
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div role="alert" className="grid h-full min-h-[260px] place-items-center bg-paper p-6 text-center">
+        <p>
+          <span className="font-bold">{this.props.title}</span>
+          <br />
+          This demo hit an error. Reload the page to try again.
+        </p>
+      </div>
+    );
+  }
 }
 
 /**
@@ -31,9 +55,11 @@ export function DemoMount({ id, compact }: { id: string; compact?: boolean }) {
   }
   const C = entry.component;
   const demo = (
-    <Suspense fallback={<Loading title={entry.title} />}>
-      <C compact={compact} />
-    </Suspense>
+    <DemoBoundary id={id} title={entry.title}>
+      <Suspense fallback={<Loading title={entry.title} />}>
+        <C compact={compact} />
+      </Suspense>
+    </DemoBoundary>
   );
   if (REPORTS_OWN_RUN.has(id)) return demo;
   // display: contents keeps the wrapper out of layout; events still pass through it.

@@ -2,6 +2,7 @@
 import { upload } from "@vercel/blob/client";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { recordResumeUpload } from "./actions";
 
 const PATH = "Ryan_Wong_Resume.pdf"; // RESUME_PATH in src/lib/resumeBlob.ts
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -36,6 +37,7 @@ export function ResumeUpload() {
         contentType: "application/pdf",
         onUploadProgress: (p) => setProgress(Math.round(p.percentage)),
       });
+      await recordResumeUpload().catch(() => {});
       setMsg({ ok: true, text: "Uploaded. The site serves the new résumé within about 5 minutes." });
       setFile(null);
       if (input.current) input.current.value = "";
