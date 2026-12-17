@@ -10,21 +10,14 @@
  * Always answers 204 for a well-formed request, counted or not, so the response reveals nothing.
  */
 import { NextResponse } from "next/server";
-import { SlidingWindowLimiter, clientBucket } from "@/lib/animerec/malImport";
+import { SlidingWindowLimiter } from "@/lib/animerec/malImport";
+import { clientKeyFromHeaders } from "@/lib/clientIp";
 import { isDemoRunId } from "@/lib/demoRuns";
 import { recordRun } from "@/lib/demoRunStore";
 
 export const dynamic = "force-dynamic";
 
 const limiter = new SlidingWindowLimiter([{ max: 30, windowMs: 60_000 }]);
-
-/** The caller's IP bucket as the hosting proxy reports it (Vercel sets both headers itself). */
-function clientKey(req: Request): string {
-  const real = req.headers.get("x-real-ip")?.trim();
-  if (real) return clientBucket(real);
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return fwd ? clientBucket(fwd) : "local";
-}
 
 const noContent = () => new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
@@ -38,7 +31,7 @@ export async function POST(req: Request) {
   }
   if (!isDemoRunId(id)) return NextResponse.json({ error: "unknown_demo" }, { status: 400 });
 
-  const who = clientKey(req);
+  const who = clientKeyFromHeaders(req.headers);
   if (limiter.take(who) > 0) return noContent();
   try {
     await recordRun(id, who);

@@ -1,6 +1,6 @@
 /**
- * The demos whose runs are counted, with the short label the private stats page shows.
- * Shared by the browser (reportDemoRun), the API route and the stats page, so it imports
+ * The demos whose runs are counted, with the short label the demo-run table on /admin shows.
+ * Shared by the browser (reportDemoRun), the API route and /admin, so it imports
  * nothing. src/demos/registry.ts is typed against these ids: a demo added there without a
  * line here (or the reverse) fails the type check.
  */
