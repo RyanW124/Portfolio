@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Bricolage_Grotesque, Atkinson_Hyperlegible_Next, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { site } from "../../site.config";
@@ -27,6 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />
+        {/* Vercel Web Analytics: page views, loaded same-origin from /_vercel/insights (fine under COEP). */}
+        <Analytics />
       </body>
     </html>
   );
