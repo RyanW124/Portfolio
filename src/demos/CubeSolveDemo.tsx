@@ -12,6 +12,7 @@ import type { Trace, WorkerIn, WorkerOut } from "@/lib/cube/protocol";
 import type { TreeLayer } from "@/lib/cube/search";
 import type { Showcase, ShowcaseEntry } from "@/lib/cube/showcase";
 import type { DemoProps } from "./registry";
+import { reportDemoRun } from "@/lib/reportDemoRun";
 
 const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
@@ -377,6 +378,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
 
   const solve = () => {
     if (!cube) return;
+    reportDemoRun("cube-solve");
     if (phase === "searching") {
       workerRef.current?.postMessage({ type: "stop" } satisfies WorkerIn);
       return;

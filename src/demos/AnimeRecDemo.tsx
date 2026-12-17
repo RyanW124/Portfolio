@@ -11,6 +11,7 @@ import { DemoFrame } from "@/components/demo/DemoFrame";
 import { KitButton, Readout, Segmented, StatePill } from "@/components/demo/controls";
 import { useReducedMotion } from "@/components/demo/hooks";
 import type { DemoProps } from "./registry";
+import { reportDemoRun } from "@/lib/reportDemoRun";
 import { Cover, MODEL_NAME, ViewTabs, useAnimeRec } from "./animerec/shared";
 import { ListPanel, PresetChips, activePreset, type AddNote } from "./animerec/ListPanel";
 import { CompareView, RecGrid, isFallback } from "./animerec/Recs";
@@ -153,6 +154,7 @@ export default function AnimeRecDemo({ compact }: DemoProps) {
       say(why);
       return;
     }
+    reportDemoRun("animerec");
     lastAction.current = why;
     setAdded(addedShow ?? null);
     setEntries(next);
