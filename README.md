@@ -55,6 +55,17 @@ docs/                  design notes and maintainer guides
 
 A new interactive demo is a component in `src/demos/` plus one line in `src/demos/registry.ts`. Maintainer notes for the cube solver's exported model are in [docs/cubenet.md](docs/cubenet.md).
 
+## Updating the résumé
+
+The résumé is served from Vercel Blob, not from git, so updating it needs no deploy:
+
+```bash
+npm run resume                         # upload public/Ryan_Wong_Resume.pdf
+npm run resume -- ~/Downloads/new.pdf   # replace it with another PDF, then upload
+```
+
+It reads the Blob token from `.env.local`; the new version is live within about 5 minutes.
+
 ## License
 
 Released under the [MIT License](LICENSE).

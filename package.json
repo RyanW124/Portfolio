@@ -14,6 +14,7 @@
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "tsc --noEmit",
+    "resume": "node scripts/upload-resume.mjs",
     "test:cube": "node scripts/test-cube-state.mjs && node scripts/test-cube-scan.mjs"
   },
   "dependencies": {
