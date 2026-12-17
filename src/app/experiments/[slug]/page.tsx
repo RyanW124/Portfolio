@@ -9,6 +9,7 @@ import { getExperiment, getExperiments, pad, type Experiment } from "@/lib/proje
 import { kitColors } from "@/lib/colors";
 import { mdxComponents } from "@/components/mdx/components";
 import { SampleTag } from "@/components/SampleTag";
+import { WipTag } from "@/components/WipTag";
 import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
 
@@ -46,6 +47,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
             <span className="font-bold">{e.area}</span>
             <span>{new Date(e.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}</span>
             {e.sample && <SampleTag onColor />}
+            {e.wip && <WipTag onColor />}
           </p>
           <div className="hidden flex-col gap-3 sm:flex">
             <KitExtras e={e} />

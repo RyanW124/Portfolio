@@ -6,6 +6,7 @@ import { kitColors } from "@/lib/colors";
 import { DemoMount } from "./mdx/DemoMount";
 import { Icon } from "./Icon";
 import { SampleTag } from "./SampleTag";
+import { WipTag } from "./WipTag";
 import { GitHubLink } from "./GitHubLink";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -35,7 +36,7 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
         id={`panel-${e.slug}`}
         role="tabpanel"
         aria-labelledby={`tab-${e.slug}`}
-        className="ink-box grid overflow-hidden bg-paper lg:h-[clamp(540px,calc(100svh-210px),680px)] lg:grid-cols-[minmax(340px,36%)_1fr] lg:grid-rows-[auto_1fr]"
+        className="ink-box grid overflow-hidden bg-paper lg:min-h-[clamp(540px,calc(100svh-210px),680px)] lg:grid-cols-[minmax(340px,36%)_1fr] lg:grid-rows-[auto_1fr]"
       >
         {/* Title block. On phones the demo follows it directly so it lands in the first screen. */}
         <div className="px-5 pt-5 pb-5 sm:px-8 sm:pt-8 lg:col-start-1 lg:row-start-1 lg:border-r-[3px] lg:border-ink lg:pb-0" style={{ background: c.bg, color: c.on }}>
@@ -44,7 +45,7 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
             <span className="mr-[0.22em] tabular-nums font-light">{pad(e.number)}</span>
             {e.title}
           </h1>
-          <p className="mt-4 hidden max-w-[36ch] text-lede sm:block">{e.summary}</p>
+          <p className="mt-4 hidden max-w-[36ch] text-lede sm:block">{e.wip && <><WipTag onColor />{" "}</>}{e.summary}</p>
         </div>
 
         <div className="flex min-h-[420px] flex-col border-t-[3px] border-ink [&_.plot]:min-h-[250px] sm:[&_.plot]:min-h-[320px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:border-t-0">
@@ -58,7 +59,7 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
         </div>
 
         <div className="flex flex-col border-t-[3px] border-ink px-5 pt-5 pb-6 sm:px-8 sm:pb-8 lg:col-start-1 lg:row-start-2 lg:justify-end lg:border-t-0 lg:border-r-[3px]" style={{ background: c.bg, color: c.on }}>
-          <p className="max-w-[36ch] text-lede sm:hidden">{e.summary}</p>
+          <p className="max-w-[36ch] text-lede sm:hidden">{e.wip && <><WipTag onColor />{" "}</>}{e.summary}</p>
           {e.needs.length > 0 && (
             <div className="mt-5 border-t-[2.5px] border-dashed border-current pt-4 sm:mt-0">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">You&rsquo;ll need {e.sample && <SampleTag onColor />}</p>

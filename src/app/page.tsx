@@ -3,6 +3,7 @@ import { getExperiments, toMeta, pad } from "@/lib/projects";
 import { kitColors } from "@/lib/colors";
 import { KitShowcase } from "@/components/KitShowcase";
 import { SampleTag } from "@/components/SampleTag";
+import { WipTag } from "@/components/WipTag";
 import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
 import { EmailButton } from "@/components/EmailButton";
@@ -49,6 +50,7 @@ export default function Home() {
                           {e.title}
                         </span>
                         {e.sample && <SampleTag />}
+                        {e.wip && <WipTag />}
                       </span>
                       <span className="mt-1.5 block max-w-[62ch] text-ink-soft">{e.summary}</span>
                       <span className="mt-2 block text-[0.9rem] font-bold">

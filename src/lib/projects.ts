@@ -28,6 +28,8 @@ export type ExperimentMeta = {
   featured?: boolean;
   /** Authored sample content, not real work. Shown as a visible tag. */
   sample?: boolean;
+  /** Still in progress (results not final). Shown as a visible tag. */
+  wip?: boolean;
   draft?: boolean;
   links?: { label: string; href: string }[];
   /**
@@ -70,6 +72,7 @@ function readAll(): Experiment[] {
       demo: data.demo ? String(data.demo) : undefined,
       featured: Boolean(data.featured),
       sample: Boolean(data.sample),
+      wip: Boolean(data.wip),
       draft: Boolean(data.draft),
       links: Array.isArray(data.links) ? data.links : undefined,
       github: data.github ? String(data.github) : sourceLink(file),
