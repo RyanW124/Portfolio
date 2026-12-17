@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getExperiments, toMeta, pad } from "@/lib/projects";
+import { getExperiments, toMeta, pad, dateLine } from "@/lib/projects";
 import { kitColors } from "@/lib/colors";
 import { KitShowcase } from "@/components/KitShowcase";
 import { SampleTag } from "@/components/SampleTag";
@@ -55,7 +55,7 @@ export default function Home() {
                       <span className="mt-1.5 block max-w-[62ch] text-ink-soft">{e.summary}</span>
                       <span className="mt-2 block text-[0.9rem] font-bold">
                         {e.area}
-                        <span className="font-normal text-ink-soft"> · {new Date(e.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}{e.demo ? " · live demo" : " · write-up"}</span>
+                        <span className="font-normal text-ink-soft"> · {dateLine(e)}{e.demo ? " · live demo" : " · write-up"}</span>
                       </span>
                     </span>
                     <Icon name="arrowRight" size={22} className="mt-2.5 transition-transform duration-200 group-hover:translate-x-1" />

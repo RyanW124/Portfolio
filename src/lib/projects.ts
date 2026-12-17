@@ -19,6 +19,8 @@ export type ExperimentMeta = {
   area: string;
   /** ISO date (YYYY-MM-DD). */
   date: string;
+  /** Optional date of the last substantial update, shown as "Updated Mon YYYY". */
+  updated?: string;
   color: KitColor;
   /** "You'll need" list on the card. */
   needs: string[];
@@ -66,13 +68,17 @@ function readAll(): Experiment[] {
     if (data.number !== undefined && !(Number.isInteger(data.number) && data.number > 0)) {
       throw new Error(`content/experiments/${file}: number must be a positive whole number`);
     }
-    const date = data.date instanceof Date ? data.date.toISOString().slice(0, 10) : String(data.date);
+    const toDay = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+    const date = toDay(data.date);
+    const updated = data.updated ? toDay(data.updated) : undefined;
+    if (updated && updated < date) throw new Error(`content/experiments/${file}: updated (${updated}) is before date (${date})`);
     return {
       slug: file.replace(/\.mdx$/, ""),
       title: String(data.title),
       summary: String(data.summary),
       area: String(data.area),
       date,
+      updated,
       color: (data.color as KitColor | undefined) ?? "sun",
       needs: Array.isArray(data.needs) ? data.needs.map(String) : [],
       demo: data.demo ? String(data.demo) : undefined,
@@ -129,6 +135,14 @@ export function getExperiment(slug: string): Experiment | undefined {
 
 export function toMeta({ body, ...meta }: Experiment): ExperimentMeta {
   return meta;
+}
+
+// Non-breaking spaces keep "Dec 2023" and "Updated Dec 2026" whole; a line can wrap only at the "·".
+const month = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" }).replace(/ /g, "\u00a0");
+
+/** "Dec 2023", or "Dec 2023 · Updated Dec 2026" when the experiment has an `updated` date. */
+export function dateLine(e: Pick<ExperimentMeta, "date" | "updated">): string {
+  return e.updated ? `${month(e.date)} · Updated\u00a0${month(e.updated)}` : month(e.date);
 }
 
 export function pad(n: number): string {

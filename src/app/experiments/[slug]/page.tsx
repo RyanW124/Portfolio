@@ -5,7 +5,7 @@ import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import { getExperiment, getExperiments, pad, type Experiment } from "@/lib/projects";
+import { getExperiment, getExperiments, pad, dateLine, type Experiment } from "@/lib/projects";
 import { kitColors } from "@/lib/colors";
 import { mdxComponents } from "@/components/mdx/components";
 import { SampleTag } from "@/components/SampleTag";
@@ -45,7 +45,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
         <div className="flex flex-col justify-end gap-3 border-t-[2.5px] border-dashed border-current px-5 py-4 text-[0.95rem] sm:p-8 sm:text-base lg:border-t-0 lg:border-l-[3px] lg:border-solid lg:border-ink">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-bold">{e.area}</span>
-            <span>{new Date(e.date + "T00:00:00").toLocaleDateString("en-US", { month: "short", year: "numeric" })}</span>
+            <span>{dateLine(e)}</span>
             {e.sample && <SampleTag onColor />}
             {e.wip && <WipTag onColor />}
           </p>
