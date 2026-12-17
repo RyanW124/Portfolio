@@ -48,6 +48,7 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
   return (
     <article className="mx-auto max-w-[1344px] px-5 sm:px-8">
       <TrackPageView />
+      <ExperimentNav prev={prev} next={next} label="Previous and next experiments" compact className="mb-4" />
       <header className="ink-box grid overflow-hidden lg:grid-cols-[1fr_minmax(280px,0.38fr)]" style={{ background: c.bg, color: c.on }}>
         <div className="p-5 sm:p-8">
           <h1 className="max-w-[22ch] font-display text-[2.1rem] leading-[1] font-extrabold sm:text-title lg:text-[3.25rem]">
@@ -85,23 +86,40 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
         <KitExtras e={e} />
       </div>
 
-      <nav aria-label="More experiments" className="mt-24 grid gap-4 sm:grid-cols-2">
-        {prev ? (
-          <Link href={`/experiments/${prev.slug}`} className="ink-box flex p-5 no-underline" style={{ background: kitColors[prev.color].bg, color: kitColors[prev.color].on }}>
-            <span className="flex items-start gap-2 font-display text-[1.4rem] leading-tight font-bold"><Icon name="arrowLeft" size={20} className="mt-1 shrink-0" /><span><span className="tabular-nums font-light">{pad(prev.number)}</span> {prev.title}</span></span>
-          </Link>
-        ) : <span className="hidden sm:block" />}
-        {next ? (
-          <Link href={`/experiments/${next.slug}`} className="ink-box flex justify-end p-5 text-right no-underline" style={{ background: kitColors[next.color].bg, color: kitColors[next.color].on }}>
-            <span className="flex items-start gap-2 font-display text-[1.4rem] leading-tight font-bold"><span><span className="tabular-nums font-light">{pad(next.number)}</span> {next.title}</span><Icon name="arrowRight" size={20} className="mt-1 shrink-0" /></span>
-          </Link>
-        ) : (
-          <Link href="/#contents" className="ink-box flex justify-end bg-paper p-5 text-right no-underline">
-            <span className="flex items-start gap-2 font-display text-[1.4rem] leading-tight font-bold">All experiments<Icon name="arrowRight" size={20} className="mt-1 shrink-0" /></span>
-          </Link>
-        )}
-      </nav>
+      <ExperimentNav prev={prev} next={next} label="More experiments" className="mt-24" />
     </article>
+  );
+}
+
+/**
+ * Links to the previous and next experiments (the last one links to the full list). Full size
+ * after the write-up; `compact`, one line each, above the header.
+ */
+function ExperimentNav({ prev, next, label, compact, className = "" }: { prev?: Experiment; next?: Experiment; label: string; compact?: boolean; className?: string }) {
+  const box = compact ? "ink-box flex min-w-0 items-center px-3 py-2 no-underline sm:px-4" : "ink-box flex p-5 no-underline";
+  const text = compact
+    ? "flex min-w-0 items-center gap-2 font-display text-[0.95rem] leading-tight font-bold sm:text-[1.05rem]"
+    : "flex items-start gap-2 font-display text-[1.4rem] leading-tight font-bold";
+  const name = compact ? "min-w-0 truncate" : "";
+  const icon = compact ? "shrink-0" : "mt-1 shrink-0";
+  const size = compact ? 16 : 20;
+  return (
+    <nav aria-label={label} className={`grid ${compact ? "grid-cols-2 gap-3" : "gap-4 sm:grid-cols-2"} ${className}`}>
+      {prev ? (
+        <Link href={`/experiments/${prev.slug}`} className={box} style={{ background: kitColors[prev.color].bg, color: kitColors[prev.color].on }} title={compact ? `${pad(prev.number)} ${prev.title}` : undefined}>
+          <span className={text}><Icon name="arrowLeft" size={size} className={icon} /><span className={name}><span className="tabular-nums font-light">{pad(prev.number)}</span> {prev.title}</span></span>
+        </Link>
+      ) : <span className={compact ? "" : "hidden sm:block"} />}
+      {next ? (
+        <Link href={`/experiments/${next.slug}`} className={`${box} justify-end text-right`} style={{ background: kitColors[next.color].bg, color: kitColors[next.color].on }} title={compact ? `${pad(next.number)} ${next.title}` : undefined}>
+          <span className={text}><span className={name}><span className="tabular-nums font-light">{pad(next.number)}</span> {next.title}</span><Icon name="arrowRight" size={size} className={icon} /></span>
+        </Link>
+      ) : (
+        <Link href="/#contents" className={`${box} justify-end bg-paper text-right`} aria-label="All experiments">
+          <span className={text}><span className={name}>{compact ? <><span className="sm:hidden">All</span><span className="hidden sm:inline">All experiments</span></> : "All experiments"}</span><Icon name="arrowRight" size={size} className={icon} /></span>
+        </Link>
+      )}
+    </nav>
   );
 }
 
