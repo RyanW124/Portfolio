@@ -83,13 +83,14 @@ export function bibtex(p: Publication): string {
     ["author", p.authors.map(bibName).join(" and ")],
     ["year", year],
   ];
+  // Accepted or published work is cited at its venue; anything else as an arXiv preprint.
+  const atVenue = p.status === "accepted" || p.status === "published";
+  if (atVenue) fields.push(["booktitle", p.venue]);
   if (p.arxiv) {
     fields.push(["eprint", p.arxiv], ["archivePrefix", "arXiv"]);
     if (p.arxivCategory) fields.push(["primaryClass", p.arxivCategory]);
     fields.push(["url", `https://arxiv.org/abs/${p.arxiv}`]);
-  } else {
-    fields.push(["journal", p.venue]);
   }
-  const type = p.arxiv && p.status !== "published" && p.status !== "accepted" ? "misc" : "article";
+  const type = atVenue ? "inproceedings" : "misc";
   return `@${type}{${key},\n${fields.map(([k, v]) => `  ${k} = {${v}}`).join(",\n")}\n}`;
 }
