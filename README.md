@@ -8,11 +8,11 @@ A portfolio of machine learning experiments you can run. Every project is a numb
 
 | | Experiment | What you can do |
 |---|---|---|
-| 01 | **Anime Recommendation** | Pick anime you have seen, or import your MyAnimeList list, and get recommendations from a two-tower network trained on 30 million MyAnimeList list entries, running in your browser next to EASE, with a map of 6,000 shows. |
-| 02 | **One network for every cube size** | Scramble a 2×2 to 5×5 Rubik's cube and watch a single 2.1M-parameter transformer solve it with beam search, running on WebGPU or WASM in your browser. |
-| 03 | **ViT gradients expose uncertainty** | Play with a toy contextual bandit comparing greedy, LinUCB and NeuralUCB, the idea behind ViT-UCB's gradient-based exploration. |
+| 01 | **One network for every cube size** | Scramble a 2×2 to 5×5 Rubik's cube and watch a single 2.1M-parameter transformer solve it with beam search, running on WebGPU or WASM in your browser. |
+| 02 | **ViT gradients expose uncertainty** | Play with a toy contextual bandit comparing greedy, LinUCB and NeuralUCB, the idea behind ViT-UCB's gradient-based exploration. |
+| 03 | **Anime Recommendation** | Pick anime you have seen, or import your MyAnimeList list, and get recommendations from a two-tower network trained on 30 million MyAnimeList list entries, running in your browser next to EASE, with a map of 6,000 shows. |
 
-![Experiment 03's page: a bandit demo with decision regions, a regret chart and the NeuralUCB confidence bonus](docs/screenshot-experiment.png)
+![Experiment 02's page: a bandit demo with decision regions, a regret chart and the NeuralUCB confidence bonus](docs/screenshot-experiment.png)
 
 ## How it works
 
@@ -50,7 +50,7 @@ docs/                  design notes and maintainer guides
 ## Adding an experiment
 
 1. Copy `content/experiments/_template.mdx` to `content/experiments/<slug>.mdx`. The file name becomes the URL.
-2. Fill in the frontmatter (`title`, `summary`, `area`, `date`, and optionally `color`, `needs`, `demo`, `featured`, `wip`, `github`, `links`).
+2. Fill in the frontmatter (`title`, `summary`, `area`, `date`, and optionally `color`, `needs`, `demo`, `featured`, `wip`, `number`, `github`, `links`).
 3. Write the body in MDX. Out of the box you get `$math$`, `<Demo id="..." />`, `<LinePlot />`, `<Figure />`, `<Try>` and `<Note>`.
 
 A new interactive demo is a component in `src/demos/` plus one line in `src/demos/registry.ts`. Maintainer notes for the cube solver's exported model are in [docs/cubenet.md](docs/cubenet.md).

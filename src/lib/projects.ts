@@ -37,7 +37,10 @@ export type ExperimentMeta = {
    * its source inside this site's repo (site.config `sourceRepo`).
    */
   github?: string;
-  /** Experiment number, assigned oldest-first so numbers stay stable. */
+  /**
+   * Experiment number: frontmatter `number:` pins one to that slot; the rest fill the
+   * remaining slots oldest-first, so numbers stay stable as experiments are added.
+   */
   number: number;
 };
 
@@ -60,6 +63,9 @@ function readAll(): Experiment[] {
     if (data.github && !/^https:\/\/github\.com\/[^/]+\/[^/]+/.test(String(data.github))) {
       throw new Error(`content/experiments/${file}: github must be a repository URL like https://github.com/you/repo`);
     }
+    if (data.number !== undefined && !(Number.isInteger(data.number) && data.number > 0)) {
+      throw new Error(`content/experiments/${file}: number must be a positive whole number`);
+    }
     const date = data.date instanceof Date ? data.date.toISOString().slice(0, 10) : String(data.date);
     return {
       slug: file.replace(/\.mdx$/, ""),
@@ -77,6 +83,7 @@ function readAll(): Experiment[] {
       links: Array.isArray(data.links) ? data.links : undefined,
       github: data.github ? String(data.github) : sourceLink(file),
       number: 0,
+      _pin: data.number as number | undefined,
       body: content,
       _hasColor: Boolean(data.color),
     };
@@ -84,12 +91,24 @@ function readAll(): Experiment[] {
 
   const visible = items.filter((p) => !p.draft || process.env.NODE_ENV === "development");
   const byAge = [...visible].sort((a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug));
-  byAge.forEach((p, i) => {
+
+  // Pinned experiments take their slot; the others fill the free slots oldest-first.
+  const slots: (typeof byAge)[number][] = new Array(byAge.length);
+  for (const p of byAge.filter((p) => p._pin !== undefined)) {
+    const at = p._pin! - 1;
+    if (at >= byAge.length) throw new Error(`content/experiments/${p.slug}.mdx: number ${p._pin} is past the last experiment (${byAge.length})`);
+    if (slots[at]) throw new Error(`content/experiments/${p.slug}.mdx: number ${p._pin} is already taken by ${slots[at].slug}`);
+    slots[at] = p;
+  }
+  const rest = byAge.filter((p) => p._pin === undefined);
+  for (let i = 0; i < slots.length; i++) if (!slots[i]) slots[i] = rest.shift()!;
+
+  slots.forEach((p, i) => {
     p.number = i + 1;
     // Experiments without an explicit color take the next one in the kit's cycle.
     if (!p._hasColor) p.color = COLORS[i % COLORS.length];
   });
-  return byAge.map(({ _hasColor, ...rest }) => rest);
+  return slots.map(({ _hasColor, _pin, ...rest }) => rest);
 }
 
 /** Fallback GitHub link: the experiment's MDX file in this site's own repository. */
