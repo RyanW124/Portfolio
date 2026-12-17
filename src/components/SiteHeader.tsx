@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { site } from "../../site.config";
+import { hasPublications } from "@/lib/publications";
 
 export function SiteHeader() {
   return (
@@ -16,14 +17,15 @@ export function SiteHeader() {
         </span>
       </Link>
       <nav aria-label="Main">
-        <ul className="-ml-3 flex items-center gap-1 text-[0.98rem] font-semibold sm:ml-0">
+        <ul className="-ml-2 flex flex-wrap items-center gap-x-0 text-[0.95rem] font-semibold sm:ml-0 sm:gap-1 sm:text-[0.98rem]">
           {[
             { href: "/#contents", label: "Experiments" },
+            ...(hasPublications ? [{ href: "/publications", label: "Publications" }] : []),
             { href: "/#about", label: "About" },
             { href: site.resume, label: "Résumé" },
           ].map((l) => (
             <li key={l.label}>
-              <a href={l.href} className="rounded-full px-3 py-1.5 no-underline transition-colors hover:bg-sun-tint">
+              <a href={l.href} className="rounded-full px-2 py-1.5 no-underline sm:px-3 transition-colors hover:bg-sun-tint">
                 {l.label}
               </a>
             </li>
