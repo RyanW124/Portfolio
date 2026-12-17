@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import type { DemoRunId } from "@/lib/demoRuns";
 
 /**
  * The single place demos are registered. A new interactive demo is a new file in
@@ -14,7 +15,8 @@ type Entry = {
   title: string;
 };
 
-export const demos: Record<string, Entry> = {
+/** Keyed by the ids in src/lib/demoRuns.ts, so every demo has a run counter and a stats label. */
+export const demos: Record<DemoRunId, Entry> = {
   "cube-solve": { title: "A transformer solving a Rubik's cube in your browser", component: lazy(() => import("./CubeSolveDemo")) },
   "cube-architecture": { title: "How the network reads a cube: from stickers to tokens to a move", component: lazy(() => import("./ArchitectureDemo")) },
   "cube-tokens": { title: "Inspect one token of a scrambled 3x3: its vector and its attention bias", component: lazy(() => import("./TokenInspectorDemo")) },

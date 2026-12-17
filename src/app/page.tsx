@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
 import { EmailButton } from "@/components/EmailButton";
 import { SideQuests } from "@/components/SideQuests";
+import { TrackPageView } from "@/components/TrackPageView";
 import fs from "node:fs";
 import path from "node:path";
 import { site } from "../../site.config";
@@ -22,6 +23,7 @@ export default function Home() {
 
   return (
     <>
+      <TrackPageView />
       <h1 className="sr-only">{site.name}&rsquo;s machine learning experiments</h1>
       <KitShowcase experiments={experiments} initial={initial} />
 

@@ -9,6 +9,8 @@ import type { AnimeRec, Entry, Status } from "@/lib/animerec/engine";
 import { MAX_HISTORY } from "@/lib/animerec/math";
 import { USERNAME_RE, toDemoList, type MalErrorResponse, type MalListResponse } from "@/lib/animerec/malImport";
 import { Cover, LIST_STATUSES, STATUS_LABEL, metaLine } from "./shared";
+import { isFailure } from "@/lib/demoRuns";
+import { reportDemoFailure } from "@/lib/track";
 
 /** The preset whose entries match the list exactly, if any. */
 export function activePreset(rec: AnimeRec, list: Entry[]): string | null {
@@ -259,10 +261,15 @@ function MalImport({ rec, setList }: { rec: AnimeRec; setList: (next: Entry[], w
       const body = (await res.json().catch(() => null)) as MalListResponse | MalErrorResponse | null;
       if (!res.ok || !body || "error" in body) {
         if (body && "error" in body) {
+          const failure = `mal-${body.error}`;
+          reportDemoFailure("animerec", isFailure(failure) ? failure : "mal-http");
           setBadName(body.error === "bad_username" || body.error === "not_found");
           const wait = body.retryAfter ? ` Try again in ${body.retryAfter < 90 ? `${body.retryAfter} s` : `${Math.ceil(body.retryAfter / 60)} min`}.` : "";
           setError(body.retryAfter ? body.message.replace(/ Try again.*$/, "") + wait : body.message);
-        } else setError(`The import failed (HTTP ${res.status}).`);
+        } else {
+          reportDemoFailure("animerec", "mal-http");
+          setError(`The import failed (HTTP ${res.status}).`);
+        }
         return;
       }
       const total = body.entries.length;
@@ -280,7 +287,10 @@ function MalImport({ rec, setList }: { rec: AnimeRec; setList: (next: Entry[], w
       setList(list, `${parts.join("")}.`);
       setName("");
     } catch (err) {
-      if ((err as Error)?.name !== "AbortError") setError("Couldn't reach the import. Check your connection and try again.");
+      if ((err as Error)?.name !== "AbortError") {
+        reportDemoFailure("animerec", "mal-network");
+        setError("Couldn't reach the import. Check your connection and try again.");
+      }
     } finally {
       if (abort.current === ctl) {
         abort.current = null;

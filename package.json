@@ -18,7 +18,9 @@
     "test:cube": "node scripts/test-cube-state.mjs && node scripts/test-cube-scan.mjs"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/blob": "^2.9.0",
     "gray-matter": "^4.0.3",
     "katex": "^0.16.47",
     "next": "^16.5.1",

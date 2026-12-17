@@ -12,6 +12,7 @@ import type { Trace, WorkerIn, WorkerOut } from "@/lib/cube/protocol";
 import type { TreeLayer } from "@/lib/cube/search";
 import type { Showcase, ShowcaseEntry } from "@/lib/cube/showcase";
 import type { DemoProps } from "./registry";
+import { reportDemoFailure, reportDemoRun } from "@/lib/track";
 
 const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
@@ -377,6 +378,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
 
   const solve = () => {
     if (!cube) return;
+    reportDemoRun("cube-solve", !live && entry ? "recorded" : (backend ?? "starting"));
     if (phase === "searching") {
       workerRef.current?.postMessage({ type: "stop" } satisfies WorkerIn);
       return;
@@ -458,6 +460,12 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   useEffect(() => {
     if (solution && k === L && L > 0) setStatus(`Solved. ${L} moves.`);
   }, [k, L, solution]);
+
+  // Count failures (each kind once per page visit).
+  useEffect(() => {
+    if (phase === "error") reportDemoFailure("cube-solve", "error");
+    else if (phase === "failed") reportDemoFailure("cube-solve", "no-solution");
+  }, [phase]);
 
   const chooseView = (v: View) => {
     viewChosen.current = true;
