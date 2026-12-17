@@ -16,6 +16,15 @@ needs:
   - A 2,000-token memory cap
   - Tests tied to memory items
   - Qwen3-8B in every role
+tldr:
+  - label: "The idea"
+    text: "Treat every memory update like a code change, tested by a regression suite: important facts are tied to tests, and an edit that breaks one is repaired or rejected, so a size-limited memory keeps its exceptions."
+  - label: "Result"
+    text: "Under a 2,000-token cap, RegMem beats append-only storage given the same facts on conditional questions (**0.33 against 0.23**) and static ones, but is **4.2 points worse** on dynamic questions and 1.7 points behind overall."
+  - label: "Why"
+    text: "The loss traces to one bug: tests that lost their link to a memory item blocked **24% of updates**. The fix is small, but there was no compute left to rerun."
+  - label: "Scope"
+    text: "CMSC 848N final project with Pranav Kulkarni and Ojas Jagtap. Qwen3-8B in every role, one seed."
 ---
 
 <Demo id="regmem" caption="An illustration, not model output: the sessions, facts and answers are written by hand to show the mechanism, with a cap of four facts instead of 2,000 tokens. Press Next to step through four sessions and one question. Append-only storage drops its oldest fact when it is full; RegMem proposes edits and checks them against test T1, which guards the exception." />

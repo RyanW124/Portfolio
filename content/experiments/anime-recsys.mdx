@@ -14,6 +14,15 @@ needs:
   - 45 million list entries
   - Five candidate sources
   - A LightGBM ranker
+tldr:
+  - label: "The idea"
+    text: "A three-stage recommender in the shape production systems use. Five cheap sources (a two-tower network, EASE, content similarity, seasonal popularity and franchise-next) pull about 1,000 candidates per user, a LightGBM ranker orders them with 54 features, and rules turn the ranking into a list of 20: no recaps, one show per franchise, sequels only after their prequel, and some variety."
+  - label: "Result"
+    text: "On 4,947 held-out users, the ranked top 20 finds **about 40%** of the shows they went on to watch (Recall@20 0.403), about **1.9 times** EASE, the best single model (0.210)."
+  - label: "Finding"
+    text: "Giving the two-tower's item tower popularity statistics taught it to bury new shows. Removing them raised new-show Recall@20 **2.6 times**, from 0.079 to 0.206."
+  - label: "Scope"
+    text: "Offline evaluation on 300,000 sampled MyAnimeList users, split by user and by date. The demo runs the first stage only, in your browser."
 ---
 
 <Demo id="animerec" caption="Pick a taste profile, search for shows you have seen and score them, or import a public MyAnimeList list by username. The two-tower picks come from the real trained user tower, run in your browser on your list. EASE's come from each show's 50 largest item-to-item weights. Choose Compare to see the two lists side by side: shared picks are filled. Then open Taste map: each dot is one of the 6,000 shows with the most MyAnimeList members, placed by a t-SNE of the model's item vectors, so nearby dots are shows the model treats as alike. 'Because you liked' names the show on your list closest to the pick; the two-tower itself reads your 300 most recent entries, as in training, and EASE reads them all. This is stage 1 only: no ranker and no re-rank. Show data and covers come from MyAnimeList; this project is not affiliated with MyAnimeList." />
