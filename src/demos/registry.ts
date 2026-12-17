@@ -23,6 +23,9 @@ export const demos: Record<string, Entry> = {
   "vitucb-testing": { title: "How ViT-UCB is being tested: the stages of the testing design", component: lazy(() => import("./vitucb/TestingPipeline")) },
   animerec: { title: "A two-tower recommender running in your browser: build a list, get recommendations", component: lazy(() => import("./AnimeRecDemo")) },
   "animerec-pipeline": { title: "The full pipeline: candidate sources, ranker and re-rank, with offline results", component: lazy(() => import("./animerec/PipelineDemo")) },
+  regmem: { title: "One user, two memories: append-only storage and RegMem under the same memory cap", component: lazy(() => import("./regmem/MemoryDemo")) },
+  "regmem-cycle": { title: "One RegMem update: build a candidate, run the test gate, then commit, repair, fall back or reject", component: lazy(() => import("./regmem/UpdateCycle")) },
+  "regmem-results": { title: "RegMem's MemConflict results at a 2,000-token memory cap", component: lazy(() => import("./regmem/ResultsDemo")) },
 };
 
 export type DemoId = keyof typeof demos;

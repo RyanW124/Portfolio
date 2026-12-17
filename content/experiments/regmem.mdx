@@ -1,0 +1,110 @@
+---
+title: Regression tests for agent memory
+summary: When an agent's memory has a size limit, every rewrite risks dropping the one exception that matters later. RegMem checks each update against tests tied to the facts they protect. Step through a small example, then see what held up and what didn't.
+area: Agent memory
+date: 2026-12-10
+color: bubble
+demo: regmem
+featured: false
+# Shown as experiment 04, after cubenet, even though its date is earlier.
+number: 4
+github: https://github.com/RyanW124/RegMem
+links:
+  - label: Report (PDF)
+    href: /reports/RegMem_report.pdf
+needs:
+  - A 2,000-token memory cap
+  - Tests tied to memory items
+  - Qwen3-8B in every role
+---
+
+<Demo id="regmem" caption="An illustration, not model output: the sessions, facts and answers are written by hand to show the mechanism, with a cap of four facts instead of 2,000 tokens. Press Next to step through four sessions and one question. Append-only storage drops its oldest fact when it is full; RegMem proposes edits and checks them against test T1, which guards the exception." />
+
+An assistant that remembers you across conversations can't keep everything. At some point it has to compress: merge facts, drop old ones, rewrite a paragraph of preferences into one line. Most of the time that's harmless. The trouble is the exceptions. "Email me routine notices" survives compression easily; "but text me if there's a security incident" is the clause that gets lost, and it is exactly the one that decides what the agent should do on the day it matters.
+
+RegMem borrows an idea from software engineering. Before you change code, you run the regression tests, so a change that silently breaks something old is caught. RegMem treats every memory update as a change to persistent state, and every important fact as something a test should protect.
+
+This was my final project for CMSC 848N at the University of Maryland, with Pranav Kulkarni and Ojas Jagtap. The full write-up is in the [report](/reports/RegMem_report.pdf) and the code is on [GitHub](https://github.com/RyanW124/RegMem).
+
+## The setup
+
+An agent processes one user's sessions in order. After each session it updates its memory $M_t$, a list of short facts with a hard limit of 2,000 tokens. RegMem also keeps a suite of regression tests $R_t$. Each test is a question, its expected answer and, when it has one, the memory item that supports it:
+
+$$
+r_i = (q_i,\; a_i,\; s_i).
+$$
+
+The model that answers questions sees only the memory, never the tests or their answers. The tests live outside the 2,000-token budget, and there are at most 40 of them.
+
+## One update, step by step
+
+<Demo id="regmem-cycle" caption="The update cycle. Tap a step to read what it does. The suite is frozen before the candidate memory exists, and new tests are added only after an update is committed, so a test can never be written or dropped to suit the edit it is judging." />
+
+Two details carry most of the weight.
+
+**Tests are checked only where they can break.** If a test's own fact is still in memory word for word, RegMem skips it, which keeps verification affordable. If the fact was edited or removed, the test runs on the proposed memory, and any failure blocks the update.
+
+**A test must prove it guards something.** A new test joins the suite only if it passes on the committed memory *and fails once its fact is deleted*. That is a small version of mutation testing: it means every test in the suite would notice the loss of one specific fact.
+
+## Why a cap at all
+
+Without a size limit, the simplest approach, appending every extracted fact, is hard to beat: by the last session it holds about 11,400 tokens per user and has everything. So all the comparisons use the same cap. Squeezing append-only storage shows how much a cap hurts:
+
+<LinePlot title="Append-only accuracy on MemConflict as the memory cap shrinks" xLabel="Memory cap (tokens; the right-hand point is no cap, about 11,400 tokens by the end)" yLabel="Accuracy" logX series={[{ name: "Conditional", points: [[1000, 0.12], [2000, 0.17], [4000, 0.27], [11400, 0.43]], color: "tomato" }, { name: "Static", points: [[1000, 0.12], [2000, 0.14], [4000, 0.18], [11400, 0.34]], color: "cobalt" }]} caption="Dropping the oldest items costs static and conditional questions most. Dynamic questions, which ask about the latest change, stay at 0.30 to 0.32 at every cap, because the newest facts are the ones kept. So at 2,000 tokens there is room to gain on static and conditional questions, and the main way to lose is on dynamic ones." />
+
+## How it was tested
+
+The main benchmark is **MemConflict**: 30 simulated users, 1,579 sessions and 3,750 questions, each asked at a particular point in a user's history. Questions come in three kinds:
+
+| Kind | Questions | What it tests |
+| --- | --- | --- |
+| Static | 360 | Keeping a long-lived fact when something seems to contradict it |
+| Conditional | 444 | Keeping an exception, like "text me for security incidents" |
+| Dynamic | 2,946 | Accepting a genuine update, like a new city |
+
+Every method uses the same frozen Qwen3-8B for writing memory, answering and judging, with the same sessions and the same 2,000-token cap. The fairest comparison for RegMem is **append-only storage given the same condition facts**: it stores the same extracted facts plus the same extra exception facts RegMem finds, just with no tests. Any gap between the two comes from the tests, not from having more facts. Intervals are 95% intervals from resampling users, so users, not individual questions, count as the independent units.
+
+## What held up, and what didn't
+
+<Demo id="regmem-results" caption="All numbers are at a 2,000-token cap on MemConflict. Switch the question type under Accuracy, then look at Fact kept and Updates for why. The plain append-only arm comes from an earlier run with its own fact extraction, so it is shown for reference and not paired with the others." />
+
+**The tests do their job.** Against append-only storage with the same condition facts, RegMem is better on conditional questions (0.33 against 0.23, a paired gain of 10.1 points) and on static questions (+4.0 points), and both intervals exclude zero. The reason is simple. When a conditional question was asked, the fact it needed was still in RegMem's memory 20% of the time, against 11% for the baseline. When the fact was there, all four methods answered well (0.85 to 0.96); when it wasn't, they mostly failed (0.10 to 0.19).
+
+**But it loses where it matters most.** RegMem is 4.2 points worse on dynamic questions, and since they are 79% of the benchmark, it ends up 1.7 points behind overall. So the hypothesis holds for static and conditional questions and fails for dynamic ones.
+
+**The loss traces to one bug.** 24% of RegMem's updates were rejected outright, so those sessions never reached memory, and dynamic questions ask about exactly those sessions. Every one of the 378 rejections was blocked by a test that had *lost its link* to a memory item, usually because its fact had been merged and the relinking step couldn't confirm a new home for it. An unlinked test protects nothing, so the fact it needs gets evicted, so it fails, so the update is rejected, so memory doesn't change, so it fails again next time. One user had 32 sessions in a row rejected. Across users, the rejection rate and the dynamic loss have a correlation of −0.67, and the 10 users with fewer than 5% rejections show no dynamic loss at all. The fix is small, linking a test to its best match anyway or retiring it after repeated failed relinks, but we found it after the final runs and didn't have the compute to rerun.
+
+<Note title="A checker that sees one update at a time">
+We also tried a transition-local checker in the style of TrustMem, which judges each update on its own instead of keeping tests across updates. Under the tight cap it rejected 96% of updates, its memory ended at about 530 tokens, and it scored 5.8% overall. Almost every update under a cap has to drop something, and a reviewer that looks at one change at a time keeps objecting. It is a prompted stand-in, not TrustMem's trained system.
+</Note>
+
+## A second benchmark
+
+On **HaluMem** (20 users, 3,467 questions), RegMem again does better than append-only storage with the same condition facts, scored by key-word match:
+
+| Question type | Append-only + conditions | RegMem | Difference |
+| --- | --- | --- | --- |
+| Fact recall | 0.23 | 0.31 | +0.08 [+0.02, +0.14] |
+| Conflict | 0.20 | 0.30 | +0.10 [+0.05, +0.15] |
+| Update | 0.28 | 0.49 | +0.21 [+0.12, +0.31] |
+| Multi-hop | 0.47 | 0.47 | +0.00 [−0.06, +0.05] |
+| Generalization | 0.66 | 0.60 | −0.06 [−0.12, −0.00] |
+| All answerable | 0.37 | 0.42 | +0.05 [+0.00, +0.09] |
+
+Here RegMem rejected even more updates (38%) yet gained on update questions instead of losing. We haven't traced why, and key-word matching is looser than MemConflict's judge, so this is supporting evidence only.
+
+## How much the tests catch, and what they cost
+
+The suite holds 40 tests, but by the end memory has about 129 items and only 29% of them have a linked test. Deleting 300 sampled facts one at a time, the suite noticed 91 (30%), almost exactly that share. When it misses a deletion, the likely reason is that no test covers that fact, not that a test failed to notice.
+
+Checking is not free. RegMem used about **1.95 GPU-hours per user**, against 0.19 for append-only storage with condition facts: roughly 133 seconds per session against 13. All of it happens offline after a session ends; answering a question costs the same as for any other method.
+
+We also tried training LoRA adapters for the proposal and repair steps with GRPO, on a small set of Mem-α transitions. With one untuned configuration and 32 development transitions, the adapters didn't improve acceptance, so every result above uses the frozen base model.
+
+<Note>
+Everything here uses one model, Qwen3-8B, in every role including the judge, and one seed. A hand audit of 100 judge decisions agreed 89% of the time (κ = 0.78), and the disagreements were almost all lenient, so absolute accuracies are probably a little high for every method. Methods were compared at one cap, 2,000 tokens. HaluMem was scored by key-word match rather than its official evaluator. And because of the stuck-test bug, the RegMem numbers measure an implementation with a known flaw: they likely understate what the approach can do on dynamic questions, but we haven't shown that a fixed version recovers the loss.
+</Note>
+
+## What I'd do next
+
+Fix relinking and rerun: that is the clearest path to keeping the conditional gains without the dynamic loss. After that, the open questions are whether the gains hold at other budgets, under HaluMem's official evaluator and with a separate judge model, and whether verification can be made cheaper than ten times the compute of just appending.

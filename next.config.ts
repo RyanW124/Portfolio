@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
           source: "/Ryan_Wong_Resume.pdf",
           destination: "https://jjefuzfn66yfgovv.public.blob.vercel-storage.com/Ryan_Wong_Resume.pdf",
         },
+        // Project reports (PDFs) in the same Blob store, under reports/, e.g. /reports/RegMem_report.pdf.
+        {
+          source: "/reports/:file",
+          destination: "https://jjefuzfn66yfgovv.public.blob.vercel-storage.com/reports/:file",
+        },
         // Anime cover art for the recommender demo, proxied so it is same-origin: the COEP
         // header set in headers() below blocks <img> from cdn.myanimelist.net, which sends no CORP header.
         {
