@@ -2,7 +2,7 @@
 import { Component, Suspense, type ReactNode } from "react";
 import { demos } from "@/demos/registry";
 import { isDemoRunId, type DemoRunId } from "@/lib/demoRuns";
-import { reportDemoFailure, reportDemoRun } from "@/lib/track";
+import { describeError, reportDemoFailure, reportDemoRun } from "@/lib/track";
 
 function Loading({ title }: { title: string }) {
   return (
@@ -20,7 +20,7 @@ class DemoBoundary extends Component<{ id: DemoRunId; title: string; children: R
   }
   componentDidCatch(err: unknown) {
     console.error(`demo "${this.props.id}" crashed`, err);
-    reportDemoFailure(this.props.id, "crash");
+    reportDemoFailure(this.props.id, "crash", describeError(err));
   }
   render() {
     if (!this.state.failed) return this.props.children;

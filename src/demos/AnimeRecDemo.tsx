@@ -128,7 +128,7 @@ export default function AnimeRecDemo({ compact }: DemoProps) {
   useEffect(() => {
     if (load === "error") {
       setStatus("The recommender failed to load.");
-      reportDemoFailure("animerec", "load");
+      reportDemoFailure("animerec", "load", error ?? undefined);
       return;
     }
     if (!rec || !out) return;

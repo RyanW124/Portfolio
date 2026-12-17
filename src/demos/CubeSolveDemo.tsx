@@ -463,9 +463,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
 
   // Count failures (each kind once per page visit).
   useEffect(() => {
-    if (phase === "error") reportDemoFailure("cube-solve", "error");
+    if (phase === "error") reportDemoFailure("cube-solve", "error", error || undefined);
     else if (phase === "failed") reportDemoFailure("cube-solve", "no-solution");
-  }, [phase]);
+  }, [phase, error]);
 
   const chooseView = (v: View) => {
     viewChosen.current = true;
