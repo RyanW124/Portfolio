@@ -13,6 +13,13 @@ needs:
   - A pretrained ViT
   - LoRA adapters
   - An exact confidence bonus
+tldr:
+  - label: "The question"
+    text: "A feed shows one image at a time and only learns whether you liked that one, so it must balance showing what it expects you to like against trying images it is unsure about. Can a pretrained vision transformer, adapted cheaply with LoRA while it learns, both predict the reward and use **its own gradients** to tell where it is still unsure?"
+  - label: "Theory"
+    text: "For the analysed version of the algorithm, a regret bound that grows with an effective dimension rather than the parameter count. Its deterministic steps are machine-checked in Lean 4."
+  - label: "Status"
+    text: "Research in progress: **no results yet**. The pre-registered experiments are still running, and the demo above is a toy that shows the mechanism."
 ---
 
 <Demo id="bandit" caption="A toy, not ViT-UCB and not a result from this research. Each round a point x appears in the square and three learners each pick one of four arms. They all see the same points and the same noise. Colours show which arm the chosen learner thinks is best, and paler colour means it is less sure. Dashed lines show the true best arm, and hollow dots are rounds where the learner picked the wrong arm. Everything runs in your browser and is fixed by the seed. The How it works tab walks through the reward maps, one round and how regret is scored." />

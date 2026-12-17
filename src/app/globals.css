@@ -211,6 +211,20 @@
   }
   .prose-kit > .breakout { max-width: none; }
 
+  /* TL;DR box (src/components/Tldr.tsx): the body slides open and shut where the browser can
+     animate <details>; elsewhere it simply toggles. */
+  .tldr { interpolate-size: allow-keywords; }
+  .tldr::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition: block-size 0.28s ease, content-visibility 0.28s allow-discrete;
+  }
+  .tldr[open]::details-content { block-size: auto; }
+  .tldr > summary:focus-visible { outline: 3px solid var(--color-ink); outline-offset: -6px; }
+  @media (prefers-reduced-motion: reduce) {
+    .tldr::details-content { transition: none; }
+  }
+
   /* Range input in kit vocabulary. */
   .kit-range {
     -webkit-appearance: none;

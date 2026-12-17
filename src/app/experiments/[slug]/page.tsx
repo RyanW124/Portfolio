@@ -13,6 +13,7 @@ import { WipTag } from "@/components/WipTag";
 import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
 import { TrackPageView } from "@/components/TrackPageView";
+import { Tldr } from "@/components/Tldr";
 
 export function generateStaticParams() {
   return getExperiments().map((e) => ({ slug: e.slug }));
@@ -21,6 +22,18 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const e = getExperiment((await params).slug);
   return e ? { title: e.title, description: e.summary } : {};
+}
+
+/**
+ * The body with the TL;DR box placed just below the first demo (or at the top when there is no
+ * demo). Writing <Tldr /> in the MDX puts it there instead.
+ */
+function withTldr(e: Experiment): string {
+  if (!e.tldr || /<Tldr\b/.test(e.body)) return e.body;
+  const demo = e.body.match(/^<Demo\b[^\n]*\/>[ \t\r]*$/m);
+  if (!demo || demo.index === undefined) return `<Tldr />\n\n${e.body}`;
+  const end = demo.index + demo[0].length;
+  return `${e.body.slice(0, end)}\n\n<Tldr />\n${e.body.slice(end)}`;
 }
 
 export default async function ExperimentPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -59,8 +72,8 @@ export default async function ExperimentPage({ params }: { params: Promise<{ slu
 
       <div className="prose-kit mx-auto mt-6 sm:mt-8">
         <MDXRemote
-          source={e.body}
-          components={mdxComponents}
+          source={withTldr(e)}
+          components={{ ...mdxComponents, Tldr: () => (e.tldr ? <Tldr items={e.tldr} color={e.color} /> : null) }}
           options={{
             blockJS: false,
             mdxOptions: { remarkPlugins: [remarkGfm, remarkMath], rehypePlugins: [rehypeKatex] },

@@ -35,6 +35,11 @@ export type ExperimentMeta = {
   draft?: boolean;
   links?: { label: string; href: string }[];
   /**
+   * The short version, shown in a collapsible box just below the page's first demo: two to four
+   * points, each a short label ("Result") and one or two sentences. **Bold** marks key numbers.
+   */
+  tldr?: { label: string; text: string }[];
+  /**
    * GitHub link for this project: its own repo (frontmatter `github:`), or else
    * its source inside this site's repo (site.config `sourceRepo`).
    */
@@ -68,6 +73,14 @@ function readAll(): Experiment[] {
     if (data.number !== undefined && !(Number.isInteger(data.number) && data.number > 0)) {
       throw new Error(`content/experiments/${file}: number must be a positive whole number`);
     }
+    if (data.tldr !== undefined) {
+      const ok =
+        Array.isArray(data.tldr) &&
+        data.tldr.length >= 2 &&
+        data.tldr.length <= 4 &&
+        data.tldr.every((t: unknown) => !!t && typeof (t as { label?: unknown }).label === "string" && typeof (t as { text?: unknown }).text === "string");
+      if (!ok) throw new Error(`content/experiments/${file}: tldr must be 2 to 4 items, each with a label and a text`);
+    }
     const toDay = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
     const date = toDay(data.date);
     const updated = data.updated ? toDay(data.updated) : undefined;
@@ -87,6 +100,7 @@ function readAll(): Experiment[] {
       wip: Boolean(data.wip),
       draft: Boolean(data.draft),
       links: Array.isArray(data.links) ? data.links : undefined,
+      tldr: Array.isArray(data.tldr) ? (data.tldr as { label: string; text: string }[]).map((t) => ({ label: String(t.label), text: String(t.text) })) : undefined,
       github: data.github ? String(data.github) : sourceLink(file),
       number: 0,
       _pin: data.number as number | undefined,

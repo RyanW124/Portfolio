@@ -12,6 +12,15 @@ needs:
   - 2.1M parameters
   - One set of weights for every size
   - A beam search
+tldr:
+  - label: "The idea"
+    text: "One 2.1-million-parameter transformer reads 2×2 through 5×5 cubes with **the same weights**. The CayleyPy baseline trains a separate network for each size."
+  - label: "Result"
+    text: "At equal compute it matches CayleyPy on 4×4 (**10 of 10** solved each) but trails on 5×5 (**6 of 9** against 8 of 9), after training on about 1,000 times fewer 5×5 states."
+  - label: "In your browser"
+    text: "It solves all 15 of 15 random 3×3 test scrambles at a beam of 256, live, with WebGPU when available."
+  - label: "Status"
+    text: "Work in progress: whether more training closes the 5×5 gap is the next experiment."
 ---
 
 <Demo id="cube-solve" caption="Pick a size, scramble, then Solve. On 2×2 and 3×3 any scramble works; 4×4 and 5×5 use predetermined scrambles. Switch to Search tree to watch the beam grow, then step through the solution on the cube. Everything runs in your browser, with WebGPU when it is available, otherwise on the CPU." />
