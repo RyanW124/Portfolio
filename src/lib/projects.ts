@@ -10,9 +10,19 @@ import { site } from "../../site.config";
  * derive from this loader. Files starting with "_" are ignored (templates).
  */
 const DIR = path.join(process.cwd(), "content", "experiments");
+/**
+ * Side quests with a full write-up page: the same MDX format, in content/side-quests, served at
+ * /side-quests/<slug>. They are not numbered and are not experiments (no showcase tab, no
+ * experiment number); the home page's Side quests section shows them as cards.
+ */
+const SQ_DIR = path.join(process.cwd(), "content", "side-quests");
+
+export type PageKind = "experiment" | "side-quest";
 
 export type ExperimentMeta = {
   slug: string;
+  /** Which collection it belongs to (and so its address: /experiments/... or /side-quests/...). */
+  kind: PageKind;
   title: string;
   /** One sentence: what you do and what you see. */
   summary: string;
@@ -39,6 +49,10 @@ export type ExperimentMeta = {
    * points, each a short label ("Result") and one or two sentences. **Bold** marks key numbers.
    */
   tldr?: { label: string; text: string }[];
+  /** A few topics or tools, shown on a side quest's card (side quests only; defaults to the area). */
+  tags?: string[];
+  /** A short line for a side quest's card (side quests only; defaults to the summary). */
+  blurb?: string;
   /**
    * GitHub link for this project: its own repo (frontmatter `github:`), or else
    * its source inside this site's repo (site.config `sourceRepo`).
@@ -55,59 +69,69 @@ export type Experiment = ExperimentMeta & { body: string };
 
 const COLORS: KitColor[] = ["sun", "cobalt", "tomato", "mint", "bubble"];
 
-function readAll(): Experiment[] {
-  if (!fs.existsSync(DIR)) return [];
-  const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".mdx") && !f.startsWith("_"));
+type Parsed = Experiment & { _pin?: number; _hasColor: boolean };
 
-  const items = files.map((file) => {
-    const { data, content } = matter(fs.readFileSync(path.join(DIR, file), "utf8"));
-    for (const key of ["title", "summary", "area", "date"]) {
-      if (!data[key]) throw new Error(`content/experiments/${file}: missing frontmatter "${key}"`);
-    }
-    if (data.color && !isKitColor(data.color)) {
-      throw new Error(`content/experiments/${file}: color must be one of ${COLORS.join(", ")}`);
-    }
-    if (data.github && !/^https:\/\/github\.com\/[^/]+\/[^/]+/.test(String(data.github))) {
-      throw new Error(`content/experiments/${file}: github must be a repository URL like https://github.com/you/repo`);
-    }
-    if (data.number !== undefined && !(Number.isInteger(data.number) && data.number > 0)) {
-      throw new Error(`content/experiments/${file}: number must be a positive whole number`);
-    }
-    if (data.tldr !== undefined) {
-      const ok =
-        Array.isArray(data.tldr) &&
-        data.tldr.length >= 2 &&
-        data.tldr.length <= 4 &&
-        data.tldr.every((t: unknown) => !!t && typeof (t as { label?: unknown }).label === "string" && typeof (t as { text?: unknown }).text === "string");
-      if (!ok) throw new Error(`content/experiments/${file}: tldr must be 2 to 4 items, each with a label and a text`);
-    }
-    const toDay = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
-    const date = toDay(data.date);
-    const updated = data.updated ? toDay(data.updated) : undefined;
-    if (updated && updated < date) throw new Error(`content/experiments/${file}: updated (${updated}) is before date (${date})`);
-    return {
-      slug: file.replace(/\.mdx$/, ""),
-      title: String(data.title),
-      summary: String(data.summary),
-      area: String(data.area),
-      date,
-      updated,
-      color: (data.color as KitColor | undefined) ?? "sun",
-      needs: Array.isArray(data.needs) ? data.needs.map(String) : [],
-      demo: data.demo ? String(data.demo) : undefined,
-      featured: Boolean(data.featured),
-      sample: Boolean(data.sample),
-      wip: Boolean(data.wip),
-      draft: Boolean(data.draft),
-      links: Array.isArray(data.links) ? data.links : undefined,
-      tldr: Array.isArray(data.tldr) ? (data.tldr as { label: string; text: string }[]).map((t) => ({ label: String(t.label), text: String(t.text) })) : undefined,
-      github: data.github ? String(data.github) : sourceLink(file),
-      number: 0,
-      _pin: data.number as number | undefined,
-      body: content,
-      _hasColor: Boolean(data.color),
-    };
-  });
+function parseFile(dir: string, file: string, kind: PageKind): Parsed {
+  const where = `content/${kind === "experiment" ? "experiments" : "side-quests"}/${file}`;
+  const { data, content } = matter(fs.readFileSync(path.join(dir, file), "utf8"));
+  for (const key of ["title", "summary", "area", "date"]) {
+    if (!data[key]) throw new Error(`${where}: missing frontmatter "${key}"`);
+  }
+  if (data.color && !isKitColor(data.color)) {
+    throw new Error(`${where}: color must be one of ${COLORS.join(", ")}`);
+  }
+  if (data.github && !/^https:\/\/github\.com\/[^/]+\/[^/]+/.test(String(data.github))) {
+    throw new Error(`${where}: github must be a repository URL like https://github.com/you/repo`);
+  }
+  if (data.number !== undefined && !(Number.isInteger(data.number) && data.number > 0)) {
+    throw new Error(`${where}: number must be a positive whole number`);
+  }
+  if (data.tldr !== undefined) {
+    const ok =
+      Array.isArray(data.tldr) &&
+      data.tldr.length >= 2 &&
+      data.tldr.length <= 4 &&
+      data.tldr.every((t: unknown) => !!t && typeof (t as { label?: unknown }).label === "string" && typeof (t as { text?: unknown }).text === "string");
+    if (!ok) throw new Error(`${where}: tldr must be 2 to 4 items, each with a label and a text`);
+  }
+  const toDay = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+  const date = toDay(data.date);
+  const updated = data.updated ? toDay(data.updated) : undefined;
+  if (updated && updated < date) throw new Error(`${where}: updated (${updated}) is before date (${date})`);
+  if (data.tags !== undefined && !(Array.isArray(data.tags) && data.tags.every((t: unknown) => typeof t === "string"))) {
+    throw new Error(`${where}: tags must be a list of words`);
+  }
+  return {
+    slug: file.replace(/\.mdx$/, ""),
+    kind,
+    title: String(data.title),
+    summary: String(data.summary),
+    area: String(data.area),
+    date,
+    updated,
+    color: (data.color as KitColor | undefined) ?? "sun",
+    needs: Array.isArray(data.needs) ? data.needs.map(String) : [],
+    demo: data.demo ? String(data.demo) : undefined,
+    featured: Boolean(data.featured),
+    sample: Boolean(data.sample),
+    wip: Boolean(data.wip),
+    draft: Boolean(data.draft),
+    links: Array.isArray(data.links) ? data.links : undefined,
+    tags: Array.isArray(data.tags) ? data.tags.map(String) : undefined,
+    blurb: data.blurb ? String(data.blurb) : undefined,
+    tldr: Array.isArray(data.tldr) ? (data.tldr as { label: string; text: string }[]).map((t) => ({ label: String(t.label), text: String(t.text) })) : undefined,
+    github: data.github ? String(data.github) : sourceLink(file),
+    number: 0,
+    _pin: data.number as number | undefined,
+    body: content,
+    _hasColor: Boolean(data.color),
+  };
+}
+
+const mdxFiles = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".mdx") && !f.startsWith("_")) : []);
+
+function readAll(): Experiment[] {
+  const items = mdxFiles(DIR).map((file) => parseFile(DIR, file, "experiment"));
 
   const visible = items.filter((p) => !p.draft || process.env.NODE_ENV === "development");
   const byAge = [...visible].sort((a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug));
@@ -137,6 +161,30 @@ function sourceLink(file: string): string | undefined {
   if (!repo) return undefined;
   return `${repo}/blob/${site.sourceBranch}/content/experiments/${file}`;
 }
+
+function readSideQuestPages(): Experiment[] {
+  const items = mdxFiles(SQ_DIR)
+    .map((file) => parseFile(SQ_DIR, file, "side-quest"))
+    .filter((p) => !p.draft || process.env.NODE_ENV === "development")
+    .sort((a, b) => (b.updated ?? b.date).localeCompare(a.updated ?? a.date) || a.slug.localeCompare(b.slug));
+  const experimentSlugs = new Set(readAll().map((e) => e.slug));
+  return items.map(({ _hasColor, _pin, ...rest }, i) => {
+    if (experimentSlugs.has(rest.slug)) throw new Error(`content/side-quests/${rest.slug}.mdx: an experiment already uses the slug "${rest.slug}"`);
+    return { ...rest, color: _hasColor ? rest.color : COLORS[i % COLORS.length] };
+  });
+}
+
+/** Side quests that have a full write-up page, newest first. */
+export function getSideQuestPages(): Experiment[] {
+  return readSideQuestPages();
+}
+
+export function getSideQuestPage(slug: string): Experiment | undefined {
+  return readSideQuestPages().find((e) => e.slug === slug);
+}
+
+/** The address of an experiment or side quest page. */
+export const pageHref = (e: Pick<ExperimentMeta, "kind" | "slug">) => `/${e.kind === "experiment" ? "experiments" : "side-quests"}/${e.slug}`;
 
 /** All experiments in kit order (Experiment 01 first). */
 export function getExperiments(): Experiment[] {

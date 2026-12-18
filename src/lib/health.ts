@@ -4,7 +4,7 @@
  * preview deploy is password-protected against requests from its own server.
  */
 import { head } from "@vercel/blob";
-import { getExperiments } from "./projects";
+import { getExperiments, getSideQuestPages } from "./projects";
 import { publicationLinks, publicationsByYear } from "./publications";
 import { redis } from "./demoRunStore";
 import { RESUME_PATH } from "./resumeBlob";
@@ -80,7 +80,7 @@ function externalLinks(): { name: string; href: string }[] {
   const add = (name: string, href?: string) => {
     if (href && /^https?:\/\//.test(href) && !out.has(href)) out.set(href, name);
   };
-  for (const e of getExperiments()) {
+  for (const e of [...getExperiments(), ...getSideQuestPages()]) {
     add(`${e.title}: GitHub`, e.github);
     for (const l of e.links ?? []) add(`${e.title}: ${l.label}`, l.href);
   }
@@ -116,7 +116,7 @@ export async function runServerChecks(): Promise<Check[]> {
 /** The same-origin files a visitor needs, for the browser-side check. */
 export function siteFiles(): { name: string; href: string; type?: string }[] {
   const files: { name: string; href: string; type?: string }[] = [{ name: "Résumé", href: site.resume, type: "application/pdf" }];
-  for (const e of getExperiments()) for (const l of e.links ?? []) if (l.href.startsWith("/")) files.push({ name: `${e.title}: ${l.label}`, href: l.href, type: l.href.endsWith(".pdf") ? "application/pdf" : undefined });
+  for (const e of [...getExperiments(), ...getSideQuestPages()]) for (const l of e.links ?? []) if (l.href.startsWith("/")) files.push({ name: `${e.title}: ${l.label}`, href: l.href, type: l.href.endsWith(".pdf") ? "application/pdf" : undefined });
   // The model files the demos fetch (public/models). Update when a demo's files change.
   const cube = ["manifest.json", "arch.json", "cubenet.weights", "showcase.json", ...[2, 3, 4, 5].flatMap((n) => [`cube_n${n}.json`, `cubenet_n${n}.onnx`])];
   for (const f of cube) files.push({ name: `Cube solver: ${f}`, href: `/models/cubenet/${f}` });

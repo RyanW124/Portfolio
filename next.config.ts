@@ -1,4 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
+
+/**
+ * Side quests with a write-up page (content/side-quests/*.mdx). One that used to be an experiment
+ * keeps its old /experiments/<slug> address working through a permanent redirect.
+ */
+const sideQuestSlugs = (() => {
+  const dir = path.join(process.cwd(), "content", "side-quests");
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".mdx") && !f.startsWith("_")).map((f) => f.replace(/\.mdx$/, "")) : [];
+})();
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -9,6 +20,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/track": ["./content/**/*"],
     "/admin": ["./content/**/*"],
+  },
+  async redirects() {
+    return sideQuestSlugs.map((slug) => ({ source: `/experiments/${slug}`, destination: `/side-quests/${slug}`, permanent: true }));
   },
   // Cross-origin isolation lets the cube solver's CPU fallback (onnxruntime-web WASM) use
   // several threads. Safe here because every asset is same-origin (next/font self-hosts the

@@ -1,12 +1,17 @@
-import { sideQuests, yearSpan } from "@/lib/sideQuests";
+import Link from "next/link";
+import { getSideQuests, yearSpan } from "@/lib/sideQuests";
 import { kitColors, type KitColor } from "@/lib/colors";
 import { Icon } from "./Icon";
 import { EmptyBoxArt } from "./EmptyBoxArt";
 
 const STRIPES: KitColor[] = ["sun", "cobalt", "tomato", "mint", "bubble"];
 
-/** Home-page section for smaller projects (content/side-quests.ts), with a playful empty state. */
+/**
+ * Home-page section for smaller projects, with a playful empty state: cards from
+ * content/side-quests.ts, and cards for side quests with a write-up page (content/side-quests/*.mdx).
+ */
 export function SideQuests() {
+  const sideQuests = getSideQuests();
   return (
     <section id="side-quests" aria-labelledby="side-quests-title" className="mx-auto mt-28 max-w-[1344px] scroll-mt-8 px-5 sm:px-8">
       <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(240px,0.34fr)_1fr]">
@@ -29,11 +34,15 @@ export function SideQuests() {
             const main = links[0]?.href;
             return (
               <li key={q.name} className="ink-box flex flex-col overflow-hidden bg-paper">
-                <div aria-hidden="true" className="h-2.5 border-b-[3px] border-ink" style={{ background: kitColors[STRIPES[i % STRIPES.length]].bg }} />
+                <div aria-hidden="true" className="h-2.5 border-b-[3px] border-ink" style={{ background: kitColors[q.color ?? STRIPES[i % STRIPES.length]].bg }} />
                 <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-display text-[1.25rem] leading-tight font-bold">
-                      {main ? (
+                      {q.page ? (
+                        <Link href={q.page} className="no-underline decoration-[3px] underline-offset-4 hover:underline">
+                          {q.name}
+                        </Link>
+                      ) : main ? (
                         <a href={main} target="_blank" rel="noopener noreferrer" className="no-underline decoration-[3px] underline-offset-4 hover:underline">
                           {q.name}
                           <span className="sr-only"> (opens in a new tab)</span>
@@ -58,8 +67,18 @@ export function SideQuests() {
                       )}
                     </p>
                   )}
-                  {links.length > 0 && (
+                  {(links.length > 0 || q.page) && (
                     <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                      {q.page && (
+                        <Link
+                          href={q.page}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border-[2.5px] border-ink px-3.5 text-[0.92rem] font-bold text-ink no-underline transition-colors hover:brightness-95"
+                          style={{ background: kitColors[q.color ?? "sun"].bg, color: kitColors[q.color ?? "sun"].on }}
+                        >
+                          Read the write-up
+                          <Icon name="arrowRight" size={15} />
+                        </Link>
+                      )}
                       {links.map((l) => (
                         <a
                           key={l.label}

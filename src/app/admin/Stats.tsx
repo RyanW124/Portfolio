@@ -1,7 +1,7 @@
 /** The counter tables on /admin: visitors, visits and runs by page, runs by demo, failures, and how the cube solver ran. */
 import { CUBE_BACKENDS, CUBE_BACKEND_IDS, DEMO_IDS, DEMO_LABELS, FAILURES, isFailure } from "@/lib/demoRuns";
 import { lastDays, type ErrorEntry, type MetricCounts, type SiteStats, type Uniques } from "@/lib/demoRunStore";
-import { getExperiments } from "@/lib/projects";
+import { getExperiments, getSideQuestPages } from "@/lib/projects";
 import { DIM_LABELS, segmentLabel, type Dim } from "@/lib/segments";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -181,7 +181,7 @@ export function VisitorsPanel({ u, stats, split }: { u: Uniques; stats: SiteStat
 
 /** Visits per page, and how many of them used a demo on that page. */
 export function PagesTable({ stats, uniques, split }: { stats: SiteStats; uniques: Uniques | null; split: SplitView | null }) {
-  const titles = new Map(getExperiments().map((e) => [e.slug, e.title]));
+  const titles = new Map([...getExperiments().map((e): [string, string] => [e.slug, e.title]), ...getSideQuestPages().map((e): [string, string] => [e.slug, `${e.title} (side quest)`])]);
   const keys = [...new Set(["home", ...titles.keys(), ...Object.keys(stats.views.total)])].filter((k) => k === "home" || titles.has(k));
   const rows = keys
     .map((k) => ({

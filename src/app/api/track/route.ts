@@ -5,7 +5,7 @@
  *   {"kind": "view", "page": <page key>}
  *
  * Guards against inflated counts:
- * - only known demos, failures, cube backends and pages ("home" or an experiment slug) are accepted;
+ * - only known demos, failures, cube backends and pages ("home", an experiment or a side quest) are accepted;
  * - crawlers and automated browsers (by user agent) are ignored;
  * - each visitor (IPv4 address or IPv6 /64, hashed) counts once per demo per 10 minutes and once
  *   per page per 30 minutes;
@@ -19,7 +19,7 @@ import { clientKeyFromHeaders } from "@/lib/clientIp";
 import { PAGE_KEY_RE, isCubeBackend, isDemoRunId, isFailure } from "@/lib/demoRuns";
 import { isBot, recordFailure, recordRun, recordView } from "@/lib/demoRunStore";
 import { segmentOf } from "@/lib/segments";
-import { getExperiments } from "@/lib/projects";
+import { getExperiments, getSideQuestPages } from "@/lib/projects";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ const limiter = new SlidingWindowLimiter([{ max: 60, windowMs: 60_000 }]);
 let pages: Set<string> | null = null;
 function isPage(p: unknown): p is string {
   if (typeof p !== "string" || !PAGE_KEY_RE.test(p)) return false;
-  pages ??= new Set(["home", ...getExperiments().map((e) => e.slug)]);
+  pages ??= new Set(["home", ...getExperiments().map((e) => e.slug), ...getSideQuestPages().map((e) => e.slug)]);
   return pages.has(p);
 }
 
