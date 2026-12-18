@@ -62,12 +62,12 @@ export type CubeBackend = keyof typeof CUBE_BACKENDS;
 export const CUBE_BACKEND_IDS = Object.keys(CUBE_BACKENDS) as CubeBackend[];
 export const isCubeBackend = (b: unknown): b is CubeBackend => typeof b === "string" && Object.hasOwn(CUBE_BACKENDS, b);
 
-/** A page whose visits are counted: "home" or an experiment slug. Checked against the experiments on the server. */
+/** A page whose visits are counted: "home", an experiment slug or a side quest slug. Checked against the content on the server. */
 export const PAGE_KEY_RE = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
-/** The page key for a path: "home" for /, the slug for /experiments/<slug>, else null (not counted). */
+/** The page key for a path: "home" for /, the slug for /experiments/<slug> or /side-quests/<slug>, else null (not counted). */
 export function pageKeyFor(pathname: string): string | null {
   if (pathname === "/" || pathname === "") return "home";
-  const m = pathname.match(/^\/experiments\/([^/?#]+)\/?$/);
+  const m = pathname.match(/^\/(?:experiments|side-quests)\/([^/?#]+)\/?$/);
   return m && PAGE_KEY_RE.test(m[1]) ? m[1] : null;
 }

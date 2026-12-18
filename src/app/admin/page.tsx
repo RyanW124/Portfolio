@@ -9,7 +9,7 @@ import { isAdmin } from "@/lib/adminSession";
 import { Suspense, type ReactNode } from "react";
 import { readErrors, readStats, readUniques, type Namespace, type SiteStats } from "@/lib/demoRunStore";
 import { DIMS, DIM_LABELS, isDim, type Dim } from "@/lib/segments";
-import { getExperiments } from "@/lib/projects";
+import { getExperiments, getSideQuestPages } from "@/lib/projects";
 import { archivedResumes, blobConfigured, currentResume, type ResumeInfo } from "@/lib/resumeBlob";
 import { logout, restore } from "./actions";
 import { Activity } from "./Activity";
@@ -138,7 +138,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const ns: Namespace = one(sp.env) === "dev" ? "dev" : "prod";
   const dimParam = one(sp.split);
   const dim: Dim | null = isDim(dimParam) ? dimParam : null;
-  const pages = ["home", ...getExperiments().map((e) => e.slug)];
+  const pages = ["home", ...getExperiments().map((e) => e.slug), ...getSideQuestPages().map((e) => e.slug)];
   let stats: SiteStats | null = null;
   let uniques: Awaited<ReturnType<typeof readUniques>> = null;
   let errors: Awaited<ReturnType<typeof readErrors>> = null;
