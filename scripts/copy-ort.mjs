@@ -18,4 +18,10 @@ for (const f of fs.readdirSync(src).filter(wanted)) {
   fs.copyFileSync(from, to);
   n++;
 }
+// Sizes of the WASM binaries, so the cube solver can show download progress: the files are
+// served compressed, so the browser never learns their full size from the response.
+const sizes = Object.fromEntries(
+  fs.readdirSync(dst).filter((f) => f.endsWith(".wasm")).map((f) => [f, fs.statSync(path.join(dst, f)).size]),
+);
+fs.writeFileSync(path.join(dst, "manifest.json"), JSON.stringify(sizes, null, 2) + "\n");
 console.log(`copy-ort: ${n} file(s) updated in public/ort`);

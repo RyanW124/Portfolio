@@ -220,6 +220,14 @@
     transition: block-size 0.28s ease, content-visibility 0.28s allow-discrete;
   }
   .tldr[open]::details-content { block-size: auto; }
+  /* Cube solver start screen (src/lib/cube/StartGate.tsx): moving stripes while the network starts. */
+  .cube-gate-busy {
+    background-image: repeating-linear-gradient(-45deg, transparent 0 8px, rgb(255 255 255 / 0.35) 8px 16px);
+    background-size: 22.6px 22.6px;
+    animation: cube-gate-stripes 0.8s linear infinite;
+  }
+  @keyframes cube-gate-stripes { to { background-position: 22.6px 0; } }
+  @media (prefers-reduced-motion: reduce) { .cube-gate-busy { animation: none; } }
   .tldr > summary:focus-visible { outline: 3px solid var(--color-ink); outline-offset: -6px; }
   @media (prefers-reduced-motion: reduce) {
     .tldr::details-content { transition: none; }

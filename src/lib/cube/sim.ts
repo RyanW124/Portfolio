@@ -40,7 +40,7 @@ export type Manifest = {
   exported: string;
   /** The ONE weights file every size's graph references (the network is shared across sizes). */
   weights: { file: string; bytes: number; tensors: number };
-  sizes: { N: number; model: string; tables: string; golden: string; beam: number; maxSteps: number; referenceSolved: [number, number] }[];
+  sizes: { N: number; model: string; tables: string; golden: string; beam: number; maxSteps: number; referenceSolved: [number, number]; graphBytes?: number }[];
 };
 
 export type Cube = CubeTables & { permFlat: Int32Array[] };

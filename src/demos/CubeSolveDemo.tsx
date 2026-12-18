@@ -5,6 +5,7 @@ import { KitButton, Readout, Segmented, Slider, StatePill } from "@/components/d
 import { useInView, useReducedMotion } from "@/components/demo/hooks";
 import { Icon } from "@/components/Icon";
 import { CubeEditor } from "@/lib/cube/CubeEditor";
+import { CubePreview, StartGate, isPhoneLike, rememberStarted, startedThisSession } from "@/lib/cube/StartGate";
 import { CubeView, FACE_COLOURS } from "@/lib/cube/CubeView";
 import { SearchTree } from "@/lib/cube/SearchTree";
 import { applyMove, moveName, prepare, randomScramble, type Cube, type CubeTables, type Manifest } from "@/lib/cube/sim";
@@ -140,10 +141,27 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   // ---- Lazy start: the first time the demo scrolls into view. After that the worker, model and
   // 3D view live until the page unmounts; leaving the viewport only pauses rendering. (Tearing
   // them down on every scroll leaked a model copy and a WebGL context each time and crashed phones.)
+  // On phones it waits for the reader to press Start (StartGate): nothing downloads and no WebGL
+  // context is made for someone who only scrolls past. Once started, later pages in the same tab
+  // start on their own. "unknown" until mounted, so the server render never shows the gate.
+  const [gate, setGate] = useState<"unknown" | "gated" | "starting" | "open">("unknown");
+  const [download, setDownload] = useState<{ loaded: number; total: number } | null>(null);
+  useEffect(() => {
+    const forced = new URLSearchParams(location.search).has("cubegpu");
+    setGate(isPhoneLike() && !forced && !startedThisSession() ? "gated" : "open");
+  }, []);
+  const startSolver = () => {
+    rememberStarted();
+    setGate("starting");
+  };
   const [activated, setActivated] = useState(false);
   useEffect(() => {
-    if (inView) setActivated(true);
-  }, [inView]);
+    if (gate === "starting" || (inView && gate === "open")) setActivated(true);
+  }, [inView, gate]);
+
+  useEffect(() => {
+    if (gate === "starting" && phase !== "loading") setGate("open");
+  }, [gate, phase]);
 
   // ---- Worker: one per page, created on first view so the model downloads only when needed.
   useEffect(() => {
@@ -152,7 +170,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     workerRef.current = w;
     w.onmessage = (e: MessageEvent<WorkerOut>) => {
       const msg = e.data;
-      if (msg.type === "ready") {
+      if (msg.type === "loading") {
+        setDownload({ loaded: msg.loaded, total: msg.total });
+      } else if (msg.type === "ready") {
         setManifest(msg.manifest);
         setBackend(msg.backend);
         setPhase((p) => (p === "loading" ? "ready" : p));
@@ -684,7 +704,10 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     ? "This solve was recorded, so there is no search tree to grow here. The tree appears for searches that run in your browser."
     : null;
 
+  const gated = gate === "gated" || gate === "starting";
   return (
+    <div className="relative h-full">
+    <div className="h-full" inert={gated}>
     <DemoFrame
       title="A transformer solving a Rubik's cube in your browser"
       compact={compact}
@@ -699,6 +722,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
           aria-label={`A ${N} by ${N} cube. ${state.word}.${solution ? ` Move ${k} of ${L}. Use the arrow keys to step through the solution and space to play or pause.` : ""}`}
         >
           <div ref={hostRef} className="absolute inset-0" style={{ visibility: view === "cube" ? "visible" : "hidden" }} />
+          {!cube && (gate === "gated" || gate === "starting") && (
+            <CubePreview className="pointer-events-none absolute top-1/2 left-1/2 h-[58%] max-h-[260px] -translate-x-1/2 -translate-y-1/2" />
+          )}
           {view === "tree" && cube && (
             <SearchTree
               layers={layers}
@@ -788,6 +814,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
       side={side}
       controls={controls}
     />
+    </div>
+    <StartGate state={gate === "gated" ? "gated" : "starting"} progress={download} visible={gated} compact={compact} onStart={startSolver} />
+    </div>
   );
 }
 

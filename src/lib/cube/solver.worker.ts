@@ -66,29 +66,98 @@ function load(N: number, base: string) {
   return pending;
 }
 
+// ---- Download progress, for the start screen on phones. The files are served compressed, so a
+// response carries no usable length: totals come from the manifests (uncompressed sizes) and the
+// bytes are counted as they stream in, after decompression.
+const received = new Map<string, number>();
+let expectedTotal = 0;
+let lastProgress = 0;
+function reportProgress(force = false) {
+  const now = performance.now();
+  if (!expectedTotal || (!force && now - lastProgress < 100)) return;
+  lastProgress = now;
+  let loaded = 0;
+  for (const n of received.values()) loaded += n;
+  post({ type: "loading", loaded: Math.min(loaded, expectedTotal), total: expectedTotal });
+}
+
+/**
+ * Fetches a file, counting its bytes as they arrive. With `keep`, returns them in one buffer
+ * (allocated at the expected size up front, so a phone never holds two copies); without, it only
+ * warms the HTTP cache for a later fetch by someone else (the ONNX runtime) and keeps nothing.
+ */
+async function fetchCounted(url: string, key: string, expected: number, keep: true): Promise<Uint8Array>;
+async function fetchCounted(url: string, key: string, expected: number, keep: false): Promise<null>;
+async function fetchCounted(url: string, key: string, expected: number, keep: boolean): Promise<Uint8Array | null> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`could not load ${key} (${r.status})`);
+  if (!r.body) {
+    const b = new Uint8Array(await r.arrayBuffer());
+    received.set(key, b.byteLength);
+    reportProgress();
+    return keep ? b : null;
+  }
+  const reader = r.body.getReader();
+  let buf = keep ? new Uint8Array(Math.max(expected, 1)) : null;
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (buf) {
+      if (n + value.byteLength > buf.byteLength) {
+        const grown = new Uint8Array(Math.max(buf.byteLength * 2, n + value.byteLength));
+        grown.set(buf.subarray(0, n));
+        buf = grown;
+      }
+      buf.set(value, n);
+    }
+    n += value.byteLength;
+    received.set(key, n);
+    reportProgress();
+  }
+  return buf ? (n === buf.byteLength ? buf : buf.slice(0, n)) : null;
+}
+
+let ortSizes: Promise<Record<string, number>> | null = null;
+/** Sizes of the runtime's WASM binaries (public/ort/manifest.json, written by scripts/copy-ort.mjs). */
+function ortWasmSizes(): Promise<Record<string, number>> {
+  ortSizes ??= fetch(new URL("/ort/manifest.json", ctx.location.origin).href)
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, number>>) : {}))
+    .catch(() => ({}));
+  return ortSizes;
+}
+
 let weightsPromise: Promise<Uint8Array> | null = null;
 /** The shared weights, fetched once per page and reused by every size's session. */
-function sharedWeights(base: string, file: string): Promise<Uint8Array> {
+function sharedWeights(base: string, file: string, bytes: number): Promise<Uint8Array> {
   if (!weightsPromise) {
-    weightsPromise = fetch(base + file).then(async (r) => {
-      if (!r.ok) throw new Error(`could not load ${file} (${r.status})`);
-      return new Uint8Array(await r.arrayBuffer());
-    });
+    weightsPromise = fetchCounted(base + file, file, bytes, true);
     weightsPromise.catch(() => (weightsPromise = null));
   }
   return weightsPromise;
 }
 
 async function createSession(N: number, base: string) {
-  const o = await loadOrt();
   if (!manifest) manifest = (await (await fetch(base + "manifest.json")).json()) as Manifest;
   const entry = manifest.sizes.find((s) => s.N === N);
   if (!entry) throw new Error(`no exported model for N = ${N}`);
+  // The CPU runtime's binary is fetched here first, counted, so the progress bar covers the whole
+  // download; the runtime's own fetch then comes from the HTTP cache. (The WebGPU edition picks
+  // its binary itself, so on desktops only the model files are counted.)
+  const wasmFile = "ort-wasm-simd-threaded.wasm";
+  const wasmBytes = !ort && !(await wantWebGpu()) ? ((await ortWasmSizes())[wasmFile] ?? 0) : 0;
+  const graphBytes = entry.graphBytes ?? 0;
+  received.clear();
+  expectedTotal = (weightsPromise ? 0 : manifest.weights.bytes) + graphBytes + wasmBytes;
+  reportProgress(true);
   const [tables, model, weights] = await Promise.all([
     fetch(base + entry.tables).then((r) => r.json() as Promise<CubeTables>),
-    fetch(base + entry.model).then((r) => r.arrayBuffer()),
-    sharedWeights(base, manifest.weights.file),
+    fetchCounted(base + entry.model, entry.model, graphBytes, true),
+    sharedWeights(base, manifest.weights.file, manifest.weights.bytes),
+    wasmBytes ? fetchCounted(new URL(`/ort/${wasmFile}`, ctx.location.origin).href, wasmFile, wasmBytes, false) : null,
   ]);
+  reportProgress(true);
+  const o = await loadOrt();
   // Every size's graph points at the same weights file: one network, downloaded once.
   const externalData = [{ path: manifest.weights.file, data: weights }];
   let session: Session | null = null;
