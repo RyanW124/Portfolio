@@ -15,6 +15,8 @@ export type WorkerIn =
 
 export type WorkerOut =
   | { type: "ready"; N: number; backend: "webgpu" | "wasm"; manifest: Manifest }
+  /** Download progress while a network loads: bytes received so far out of the expected total. */
+  | { type: "loading"; loaded: number; total: number }
   | { type: "progress"; id: number; step: number; beam: number; scored: number; best: number; seconds: number }
   | { type: "layer"; id: number; layer: TreeLayer }
   | {
