@@ -13,7 +13,8 @@ import type { Trace, WorkerIn, WorkerOut } from "@/lib/cube/protocol";
 import type { TreeLayer } from "@/lib/cube/search";
 import type { Showcase, ShowcaseEntry } from "@/lib/cube/showcase";
 import type { DemoProps } from "./registry";
-import { reportDemoFailure, reportDemoRun } from "@/lib/track";
+import { describeError, reportDemoFailure, reportDemoRun } from "@/lib/track";
+import { NO_WEBGL_MESSAGE, hasWebGL2 } from "@/lib/cube/webgl";
 
 const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
@@ -154,10 +155,23 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     rememberStarted();
     setGate("starting");
   };
+  // ---- WebGL: without it there is no 3D cube, so the whole demo is disabled before anything
+  // downloads (reported as "no-webgl", a visitor-side failure). "unknown" until mounted.
+  const [webgl, setWebgl] = useState<"unknown" | "yes" | "no">("unknown");
+  useEffect(() => {
+    setWebgl(hasWebGL2() ? "yes" : "no");
+  }, []);
+  useEffect(() => {
+    if (webgl !== "no") return;
+    reportDemoFailure("cube-solve", "no-webgl");
+    workerRef.current?.terminate();
+    workerRef.current = null;
+  }, [webgl]);
+
   const [activated, setActivated] = useState(false);
   useEffect(() => {
-    if (gate === "starting" || (inView && gate === "open")) setActivated(true);
-  }, [inView, gate]);
+    if (webgl === "yes" && (gate === "starting" || (inView && gate === "open"))) setActivated(true);
+  }, [inView, gate, webgl]);
 
   useEffect(() => {
     if (gate === "starting" && phase !== "loading") setGate("open");
@@ -277,7 +291,15 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
 
   useEffect(() => {
     if (!cube || !hostRef.current) return;
-    const v = new CubeView(hostRef.current, cube);
+    let v: CubeView;
+    try {
+      v = new CubeView(hostRef.current, cube);
+    } catch (err) {
+      // The up-front check passed but the context still could not be made (e.g. the GPU process gave up).
+      reportDemoFailure("cube-solve", "no-webgl", describeError(err));
+      setWebgl("no");
+      return;
+    }
     viewRef.current = v;
     // On narrow plots the view switch shares the top row with the cube: keep the cube below it.
     v.setTopInset(48, 560);
@@ -704,6 +726,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     ? "This solve was recorded, so there is no search tree to grow here. The tree appears for searches that run in your browser."
     : null;
 
+  if (webgl === "no") return <NoWebGL />;
+
   const gated = gate === "gated" || gate === "starting";
   return (
     <div className="relative h-full">
@@ -816,6 +840,19 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     />
     </div>
     <StartGate state={gate === "gated" ? "gated" : "starting"} progress={download} visible={gated} compact={compact} onStart={startSolver} />
+    </div>
+  );
+}
+
+/** Shown in place of the whole demo when the browser cannot make a WebGL context. */
+function NoWebGL() {
+  return (
+    <div role="status" className="grid h-full min-h-[260px] place-items-center bg-paper p-6 text-center">
+      <p>
+        <span className="font-bold">A transformer solving a Rubik's cube in your browser</span>
+        <br />
+        {NO_WEBGL_MESSAGE}
+      </p>
     </div>
   );
 }

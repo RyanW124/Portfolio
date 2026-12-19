@@ -35,6 +35,7 @@ export const FAILURES = {
   error: { label: "Error (model or data failed to load, or the solver failed)", visitor: false },
   load: { label: "Model failed to load", visitor: false },
   "no-solution": { label: "No solution within the step limit", visitor: false },
+  "no-webgl": { label: "No WebGL in this browser (cube demo disabled)", visitor: true },
   "mal-busy": { label: "MAL import: too many imports at once", visitor: false },
   "mal-rate_limited": { label: "MAL import: rate-limited", visitor: false },
   "mal-unavailable": { label: "MAL import: MAL unavailable", visitor: false },
