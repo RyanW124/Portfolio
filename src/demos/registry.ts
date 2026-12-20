@@ -28,6 +28,11 @@ export const demos: Record<DemoRunId, Entry> = {
   regmem: { title: "One user, two memories: append-only storage and RegMem under the same memory cap", component: lazy(() => import("./regmem/MemoryDemo")) },
   "regmem-cycle": { title: "One RegMem update: build a candidate, run the test gate, then commit, repair, fall back or reject", component: lazy(() => import("./regmem/UpdateCycle")) },
   "regmem-results": { title: "RegMem's MemConflict results at a 2,000-token memory cap", component: lazy(() => import("./regmem/ResultsDemo")) },
+  loops: { title: "Inside a looped transformer: where the answers sit at every block of every loop", component: lazy(() => import("./loops/LoopExplorer")) },
+  "loops-method": { title: "How a manifold is extracted: run the prompt, read after every block, group by answer, average, join in order", component: lazy(() => import("./loops/MethodDemo")) },
+  "loops-shapes": { title: "Weekdays, modulo seven and ages: the same digits get a similar layout", component: lazy(() => import("./loops/ShapesDemo")) },
+  "loops-ends": { title: "Ouro at every block, and what four readings at the loop ends would show", component: lazy(() => import("./loops/EndsDemo")) },
+  "loops-settle": { title: "Huginn over 32 loops: copies of a prompt converge, and one phrasing settles late", component: lazy(() => import("./loops/SettleDemo")) },
 };
 
 export type DemoId = keyof typeof demos;

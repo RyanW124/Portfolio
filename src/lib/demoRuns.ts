@@ -16,6 +16,11 @@ export const DEMO_LABELS = {
   regmem: "RegMem: two memories",
   "regmem-cycle": "RegMem: update cycle",
   "regmem-results": "RegMem: results",
+  loops: "Loops: explorer",
+  "loops-method": "Loops: how it is measured",
+  "loops-shapes": "Loops: three tasks",
+  "loops-ends": "Loops: where to read",
+  "loops-settle": "Loops: Huginn settling",
 } as const;
 
 export type DemoRunId = keyof typeof DEMO_LABELS;

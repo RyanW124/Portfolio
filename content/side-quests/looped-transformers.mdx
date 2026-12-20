@@ -1,0 +1,132 @@
+---
+title: Where to look inside a looped transformer
+summary: Looped language models run the same layers over and over, which could move some of their reasoning out of the text and into hidden states. Scrub through every block of every loop in three of them, watch where they put the days of the week, and see why a neat ring can mislead you.
+area: Interpretability
+date: 2026-12-18
+color: sun
+demo: loops
+blurb: Where five language models, three of them looped, put the days of the week and single digits, at every block of every loop. A CMSC 848R project with Swastik Agrawal and Hetansh Kevadia.
+tags:
+  - Interpretability
+  - Looped transformers
+  - Representation geometry
+# Add the report link once the PDF is uploaded to the site's file store as reports/Looped_Transformers_report.pdf:
+# links:
+#   - label: Report (PDF)
+#     href: /reports/Looped_Transformers_report.pdf
+needs:
+  - Three looped models, two without loops
+  - Three small arithmetic tasks
+  - A recording after every block
+tldr:
+  - label: "The question"
+    text: "If a looped model reasons in hidden states and writes fewer steps down, a monitor has to read those states. What do they show, and where in a loop should you look?"
+  - label: "Shape"
+    text: "Weekdays form a shallow ring, with or without loops. Arithmetic modulo seven wraps around too, but its answers don't form one. They are laid out like the same digits in an age task with no wraparound (the two layouts **agree at 0.79 to 0.99**, where 1 is identical). At the answer token, the layout mostly follows the token."
+  - label: "Where to read"
+    text: "The last block of Ouro's first two loops is unlike the rest of the loop. Read only at loop ends, the number of directions its states spread over on the age task seems to grow (**2.2, 5.2, 9.9, 8.6**). One block earlier it is nearly flat (**8.4, 10.0, 10.1, 8.9**)."
+  - label: "Scope"
+    text: "The manifold half of a CMSC 848R final project. The answer was written into every prompt, so this shows how a written answer is represented, not whether the model worked it out. One seed."
+---
+
+<Demo id="loops" caption="Measured, not simulated. Each dot is the average hidden state over all prompts with that answer, recorded at the answer token, and the ring next to it is its label. Press Play, or drag across the chart, to move through depth. Each frame is a flat view of that depth's own seven (or ten) averages, turned to line up with the next frame, so watch the arrangement and not the absolute position." />
+
+A looped transformer runs the same block of layers several times before it writes a token. Ouro runs its whole 48-layer stack four times. Huginn runs a four-layer block 32 times. The appeal is more computation from the same weights. The worry, for anyone who monitors models by reading their chain of thought, is that some of the thinking moves out of the text and into hidden states.
+
+That is only a problem if the written reasoning was readable to begin with, and if looping lets a model get the same answer with fewer written steps. When both hold, the hidden states are what is left to read. So this project asks two plain questions about them. When a model's hidden states arrange a concept into a neat shape, what is that shape about? And since a looped model passes through the same layers many times, where in a loop should you look?
+
+This was the final project for CMSC 848R at the University of Maryland, with Swastik Agrawal and Hetansh Kevadia, advised by Connor Dilgren and Sarah Wiegreffe. Priyadarshan Narayansamy and Manya Garg, who worked on the same project for CMSC 723, also helped with the experiments and the writing. This page covers the half I worked on, the geometry of the hidden states. The report's other half is about steering, and I summarize it near the end.
+
+## The setup
+
+Five pretrained models, three of them looped:
+
+| Model | Layers | How it loops |
+| --- | --- | --- |
+| Ouro-2.6B | 48 | The whole stack, 4 times |
+| Huginn-0125 | 2 + 4 + 2 | The middle 4 layers, 32 times |
+| Inkling-2-mini | 6 + 12 + 6 | The middle 12 layers, 3 times |
+| Llama-3.2-3B | 28 | No loops |
+| Qwen3-4B-Base | 36 | No loops |
+
+Three sets of short arithmetic prompts, each ending in its correct answer:
+
+- **Weekdays**: "1 day before Monday is Sunday" (336 prompts, eight phrasings).
+- **Modulo seven**: "(5+5) mod 7 = 3" (100 prompts, one phrasing). The answers wrap around like weekdays, but are written as digits.
+- **Ages**: "I am 5 years old. In 3 years, I will be 8" (400 prompts, four phrasings). Digits again, with nothing that wraps.
+
+For every prompt we recorded the hidden state at the answer token after every block of every loop: 192 recordings per prompt in Ouro, 128 in Huginn, 36 in Inkling, and one per layer in the two models without loops.
+
+The raw states are hard to read directly. Their largest direction often reflects how the prompt was phrased or set up, not its answer. So at each depth we average the states of all prompts that share an answer. That gives one point per answer, and the arrangement of those points is what the demos draw. To put a number on the arrangement, we compare the distances between the points with two references: distances around a ring (the **cycle fit**) and along a line (the **line fit**). Both are rank correlations, and for seven answers a perfect ring scores 1 on the cycle and 0.62 on the line.
+
+<Demo id="loops-method" caption="The whole recipe on one real case: Huginn on arithmetic modulo seven. Press Play, or step through with Next. The model and the grid of readings are drawings; the dots are the 100 measured readings after the last block of loop 32, drawn in their two strongest directions. The explorer at the top draws each depth from the averages' own distances instead, so its picture can look a little different." />
+
+<Note title="The answer is given">
+Every prompt already contains its answer, and the recording is taken at that answer. So everything here describes how a model represents an answer it has just read. It cannot show whether the model would have worked the answer out, or when.
+</Note>
+
+## The shape follows the token more than the task
+
+[Engels and colleagues](https://arxiv.org/abs/2405.14860) found that language models arrange the days of the week in a circle, and showed that two models without loops use that circle to do weekday arithmetic. A ring like that is exactly what a monitor would hope to find: structure that mirrors the problem.
+
+We saw the weekday ring too. At the last recorded depth the weekdays sit in calendar order and Sunday comes back around to Monday, in all five models. It does not need looping: the cycle fit is 0.82 in Llama and 0.81 in Qwen, just below Ouro (0.85) and above Huginn (0.79) and Inkling (0.71). The ring is shallow, though. Neighboring days are almost as far apart as any two days, and at the last depth a strict statistical test for a ring fails in three of the five models. It also comes and goes with depth. Scrub the demo above: in Ouro the line fit beats the cycle fit at all but 22 of the 192 blocks, nearly all of those in loops 3 and 4, and in Inkling the two are equal even at the end.
+
+The interesting case is modulo seven. Its answers wrap around exactly like weekdays do: after 6 comes 0. If the ring reflected the task, the answers 0 to 6 should form one too.
+
+<Demo id="loops-shapes" caption="Each map is drawn from that task's own seven averages, so the two axes are different in every panel. The digit maps for modulo seven and ages are turned to the same orientation so you can compare them by eye. The dashed line joins the last answer back to the first." />
+
+They don't. Their cycle fit is 0.22 to 0.42, and a line fits better at every block of every model. The digit 0 sits apart from the rest in every model, and 1 does too in most. What they do look like is the same digits in the age task, where nothing wraps around. Take the 21 distances between pairs of digits in each task: their rank correlation is 0.79 to 0.99 at the last depth, and the median over all depths is at least 0.94 in every model.
+
+This suggests that at the answer token, the arrangement depends more on which word or digit was written than on the arithmetic the prompt asked for. A ring there is not, on its own, evidence that the model is doing modular arithmetic. It doesn't rule it out either: Engels and colleagues intervened on the weekday circle and showed that two models do use it. But you need an intervention to know. A quick first check is to take a second task with the same structure and different tokens, and see whether the shape survives.
+
+## A new loop pulls the answers partly back together
+
+A second thing to measure is how tightly prompts with the same answer group together, compared with how far apart the answers are. I call this the **within/between ratio**: lower is tighter. (On weekdays it leaves out prompts with an offset of zero, where the answer just repeats the day in the question.)
+
+In the two models without loops, the groups loosen with depth. Between a quarter of the way through and the last layer, the ratio grows 1.7 to 6.3 times.
+
+Ouro and Huginn interrupt that. Each new loop undoes part of the loosening. In Ouro, a few blocks into each new loop the ratio is down to 62 to 77% of what it was just before the previous loop ended, on all three tasks. (We measure from one block before the end, because the very last block is odd, as the next section shows.) It drops by about as much again halfway through the loop. In Huginn it falls at all 31 loop boundaries, which is where that model feeds the prompt back in.
+
+<Try>
+Scroll back to the demo at the top, choose **Tightness**, then switch between **Qwen** and **Ouro** on **Mod 7**. Qwen's curve climbs all the way up, to 1.52. Ouro's climbs through loop 1, then drops at the start of every new loop and again halfway through, and it ends loop 4 at 0.90, lower than it ended loop 1 (1.18).
+</Try>
+
+More loops do not reliably sharpen the answers, though. Ouro's groups get tighter from one loop to the next only on weekdays, and only in the second half of the stack. Huginn's tighten most clearly on modulo seven and stop by about loop 8, and part of that is its random start fading (more on that below). Inkling, which restarts each loop from the output of its first six layers with only a gated update from the previous loop, ends with looser groups on every task.
+
+## The last block is not like the others
+
+This part started as something I noticed in the plots: a lot of Ouro's measurements jump at the last block of its first two loops.
+
+<Demo id="loops-ends" caption="The blue curve is every block and the yellow dots are four readings of it. Switch between Loop ends and One block earlier to see what each set of four would tell you, or Every block for the whole curve. Then try the other tasks and Tightness." />
+
+In loops 1 and 2, Ouro's last block cuts the **participation ratio**, a rough count of how many directions the states spread over, to roughly a quarter to a half of its value. One block into the next loop, most of that is back. Modulo seven has a single phrasing and shows the same drop, so wording is not the cause.
+
+It is tempting to read a drop in dimension as the model compressing toward its answer. It isn't: that block makes the total spread larger, along just one or two directions, and it moves some prompts much farther than others. Prompts with the same answer end up farther apart, not closer.
+
+Why that block? Ouro is trained to predict the next token from its last block after every loop, which could make it special. But loops 3 and 4 are trained with that loss too and show no drop, and neither Huginn nor Inkling has one. I don't have an explanation for why it fades.
+
+What it means in practice is clearer. The natural place to read a looped model is the end of each loop. On ages, those four readings of Ouro's dimension are 2.2, 5.2, 9.9 and 8.6, which looks like a representation growing richer as the model loops. One block earlier the readings are 8.4, 10.0, 10.1 and 8.9. Most of that story came from where the readings were taken.
+
+One caveat. We recorded the last block before the normalization that Ouro applies between loops. The next loop and the output head see the normalized state, which we did not record, and normalizing may undo part of the change.
+
+## Huginn forgets where it started
+
+Huginn begins every prompt from a random state, so running the same prompt twice starts in two different places. [Blayney and colleagues](https://arxiv.org/abs/2604.11791) showed that its layers settle to fixed points. By accident, our modulo-seven set contains 28 prompts more than once, which makes it possible to measure how completely the random start is forgotten.
+
+<Demo id="loops-settle" caption="Each dot is one prompt's state after a loop, drawn in the two strongest directions of the final loop. Those two directions hold about half of the spread at loop 32 on modulo seven and about a third on ages, but only a few percent at loop 1, so the early frames show a small slice of what is going on, and the view zooms in to keep the prompts in frame. The percentages use three directions." />
+
+After one loop, two copies of the same prompt are 90% as far apart as two different prompts with the same answer. After 32 loops that is down to 1.4%. Both numbers are measured in the three strongest directions of the last loop, which hold 62% of the spread there. So on this task and in that view, almost nothing of the random start is left. The Huginn paper had already illustrated, for a few tokens, that different starts end up on similar paths. This puts a number on it.
+
+How long it takes is another matter. Switch the demo to **Ages**: the median prompt ending in "I was n" (there are 90) takes until loop 19 to cover half of the distance it still had to go at loop 4, against loop 10 for the rest. The same subtractions written with "is" are not slow, so this is about the wording, not the arithmetic. We found this group by looking at the slowest prompts, so treat it as a lead to test on new prompts, not a result.
+
+## The other half: steering
+
+The report's other half asks what happens when you push on the hidden states instead of reading them. In short: the same layer's activations become less alike the more loops apart they are. Steering directions taken from later loops worked somewhat better, but where the push was applied mattered much more than which loop the direction came from. A follow-up on a smaller model, Ouro-1.4B-Thinking, pushed at one loop at a time. A push at the first loop alone did almost nothing, loops 3 and 4 carried most of the effect, and pushing at every loop was at least as strong as any single loop. The report reads this as later loops wearing an early push away, with two cautions: the fade was clear at only one of the three layers checked, and each loop used its own direction, so a weak first-loop push may partly reflect a weaker first-loop direction.
+
+<Note>
+One seed, seven to ten answers per task, and short synthetic prompts. The five models differ in size and training as well as in looping, so differences between them cannot be pinned on looping alone. For Inkling, what we could record is a running sum of layer outputs that restarts every six layers. That is only part of its hidden state, so we compare its spread across loops only at the same block within a loop. And because the answer was supplied, none of this says whether or when a model computes it.
+</Note>
+
+## What I'd do next
+
+Leave the answer out, and record at the last token of the prompt, where the model has to produce it. Put the same words and digits in sentences with no arithmetic, to separate the token from the task directly. And intervene on the shapes, the way Engels and colleagues did, to find out which ones the models use.
