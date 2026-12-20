@@ -145,7 +145,7 @@ def settle_mod7():
     rms = lambda pairs, l: np.sqrt(np.mean([((X[l, a] - X[l, b]) ** 2).sum() for a, b in pairs]))
     ratio = [float(rms(dup, l) / rms(same, l)) for l in range(len(X))]
     s = np.abs(X[..., :2]).max()
-    return {"xy": [ints(f[:, :2] / s) for f in X], "answer": ans, "pairs": [list(p) for p in dup], "ratio": [round(x, 4) for x in ratio],
+    return {"xy": [ints(f[:, :2] / s) for f in X], "answer": ans, "prompts": prompts, "pairs": [list(p) for p in dup], "ratio": [round(x, 4) for x in ratio],
             "ev": r3(d["pca"]["explained_variance_ratio"]), "n": len(prompts), "distinct": len(set(prompts))}
 
 

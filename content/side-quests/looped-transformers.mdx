@@ -59,6 +59,8 @@ For every prompt we recorded the hidden state at the answer token after every bl
 
 The raw states are hard to read directly. Their largest direction often reflects how the prompt was phrased or set up, not its answer. So at each depth we average the states of all prompts that share an answer. That gives one point per answer, and the arrangement of those points is what the demos draw. To put a number on the arrangement, we compare the distances between the points with two references: distances around a ring (the **cycle fit**) and along a line (the **line fit**). Both are rank correlations, and for seven answers a perfect ring scores 1 on the cycle and 0.62 on the line.
 
+<Demo id="loops-method" caption="The whole recipe on one real case: Huginn on arithmetic modulo seven. Press Play, or step through with Next. The model and the grid of readings are drawings; the dots are the 100 measured readings after the last block of loop 32, drawn in their two strongest directions. The explorer at the top draws each depth from the averages' own distances instead, so its picture can look a little different." />
+
 <Note title="The answer is given">
 Every prompt already contains its answer, and the recording is taken at that answer. So everything here describes how a model represents an answer it has just read. It cannot show whether the model would have worked the answer out, or when.
 </Note>
