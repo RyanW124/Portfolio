@@ -42,6 +42,10 @@ export type ExperimentMeta = {
   sample?: boolean;
   /** Still in progress (results not final). Shown as a visible tag. */
   wip?: boolean;
+  /** A short claim shown as a solid badge on the page header and the home page. */
+  headline?: string;
+  /** Tooltip for the headline badge: the basis of the claim. */
+  headlineNote?: string;
   draft?: boolean;
   links?: { label: string; href: string }[];
   /**
@@ -115,6 +119,8 @@ function parseFile(dir: string, file: string, kind: PageKind): Parsed {
     featured: Boolean(data.featured),
     sample: Boolean(data.sample),
     wip: Boolean(data.wip),
+    headline: data.headline ? String(data.headline) : undefined,
+    headlineNote: data.headlineNote ? String(data.headlineNote) : undefined,
     draft: Boolean(data.draft),
     links: Array.isArray(data.links) ? data.links : undefined,
     tags: Array.isArray(data.tags) ? data.tags.map(String) : undefined,

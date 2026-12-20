@@ -13,6 +13,7 @@ import { kitColors } from "@/lib/colors";
 import { mdxComponents } from "@/components/mdx/components";
 import { SampleTag } from "@/components/SampleTag";
 import { WipTag } from "@/components/WipTag";
+import { Headline } from "@/components/Headline";
 import { Icon } from "@/components/Icon";
 import { GitHubLink } from "@/components/GitHubLink";
 import { TrackPageView } from "@/components/TrackPageView";
@@ -67,6 +68,7 @@ export function ProjectArticle({ e, prev, next }: { e: Experiment; prev?: Experi
             )}
             {e.title}
           </h1>
+          {e.headline && <p className="mt-4"><Headline text={e.headline} note={e.headlineNote} /></p>}
           <p className="mt-4 max-w-[52ch] text-[1.05rem] sm:text-lede">{e.summary}</p>
         </div>
         <div className="flex flex-col justify-end gap-3 border-t-[2.5px] border-dashed border-current px-5 py-4 text-[0.95rem] sm:p-8 sm:text-base lg:border-t-0 lg:border-l-[3px] lg:border-solid lg:border-ink">

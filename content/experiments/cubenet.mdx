@@ -8,6 +8,8 @@ color: tomato
 demo: cube-solve
 featured: true
 wip: true
+headline: "Second known purely neural solver to solve a full 6×6×6"
+headlineNote: "To our knowledge, after CayleyPy (Chervov et al., NeurIPS 2025). Hybrid solvers with hand-written stages are not counted."
 github: https://github.com/RyanW124/cubeformer
 needs:
   - 2.1M parameters
@@ -100,7 +102,7 @@ The 2×2 and 3×3 results come from stage 1, the 4×4 from stage 2 (run on an H1
 | This network | **96** | 109 | **104** | **109** | **103** | **109** | **107** | **106** | **92** |
 | CayleyPy | 144 | 109 | 117 | 135 | 130 | 123 | 124 | 129 | 118 |
 
-The 6×6 is read as 252 tokens by the same architecture. After stage 4 the network solved one of the three full-length 6×6 scrambles tried so far: 170 of its 216 stickers started out of place, and the search found a 235-move solution at step 245 of 250, replayed to the solved cube. The other two searches got within a few stickers of solved and stalled on edge parity, a single swapped pair of edge pieces that only a long fixed sequence of moves undoes. In the demo, the 4×4 benchmarks replay stage 2 solves recorded on an H100, the 5×5 benchmarks replay solves by an earlier stage 3 network (trained on fewer solution paths) recorded on the RTX 5070, and the 6×6 replays the stage 4 solve above; everything else on this page, the live solver, the search tree and the animation, uses stage 1.
+The 6×6 is read as 252 tokens by the same architecture. After stage 4 the network solved one of the three full-length 6×6 scrambles tried so far: 170 of its 216 stickers started out of place, and the search found a 235-move solution at step 245 of 250, replayed to the solved cube. The other two searches got within a few stickers of solved and stalled on edge parity, a single swapped pair of edge pieces that only a long fixed sequence of moves undoes. To our knowledge this makes it the second purely neural solver to solve a full 6×6, a network guiding a search with no hand-written solving stages. The first is [CayleyPy](https://arxiv.org/abs/2502.13266), whose appendix reports 2 of 6 Santa 2023 instances solved with an 8-million-parameter 6×6 network, a billion training states and a beam of about 16 million. Hybrid solvers that add classical commutators and exact tables have solved 6×6 and larger cubes, and unpublished methods cannot be ruled out. In the demo, the 4×4 benchmarks replay stage 2 solves recorded on an H100, the 5×5 benchmarks replay solves by an earlier stage 3 network (trained on fewer solution paths) recorded on the RTX 5070, and the 6×6 replays the stage 4 solve above; everything else on this page, the live solver, the search tree and the animation, uses stage 1.
 
 ### A very different training budget
 

@@ -7,6 +7,7 @@ import { DemoMount } from "./mdx/DemoMount";
 import { Icon } from "./Icon";
 import { SampleTag } from "./SampleTag";
 import { WipTag } from "./WipTag";
+import { Headline } from "./Headline";
 import { GitHubLink } from "./GitHubLink";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -58,6 +59,7 @@ export function KitShowcase({ experiments, initial }: { experiments: ExperimentM
             <span className="mr-[0.22em] tabular-nums font-light">{pad(e.number)}</span>
             {e.title}
           </h1>
+          {e.headline && <p className="mt-4"><Headline text={e.headline} note={e.headlineNote} /></p>}
           <p className="mt-4 hidden max-w-[36ch] text-lede sm:block">{e.wip && <><WipTag onColor />{" "}</>}{e.summary}</p>
         </div>
 
