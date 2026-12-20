@@ -24,7 +24,7 @@ tldr:
     text: "Work in progress: after a 6×6 fine-tune it solved its **first full 6×6 scramble** (a 361-move scramble, solved in 235 moves), one of the three tried so far."
 ---
 
-<Demo id="cube-solve" caption="Pick a size, scramble, then Solve. On 2×2 and 3×3 any scramble works; 4×4 and 5×5 use predetermined scrambles. Switch to Search tree to watch the beam grow, then step through the solution on the cube. Everything runs in your browser, with WebGPU when it is available, otherwise on the CPU." />
+<Demo id="cube-solve" caption="Pick a size, scramble, then Solve. On 2×2 and 3×3 any scramble works; 4×4 and 5×5 use predetermined scrambles, and 6×6 replays the first full solve. Switch to Search tree to watch the beam grow, then step through the solution on the cube. Everything runs in your browser, with WebGPU when it is available, otherwise on the CPU." />
 
 **One set of weights for every size.** The CayleyPy solvers used as the baseline below publish a separate trained network for the 3×3, the 4×4 and the 5×5, so a new size means a new training run. This network has no part whose shape depends on the cube. A bigger cube is simply a longer sequence of tokens, so the same 2.1 million weights read a 2×2 and a 5×5, and in the demo above they are downloaded once, as a single file, and shared by all four sizes. In your browser it solves 2×2 and 3×3 scrambles (all 15 of 15 random 3×3 test scrambles at a beam of 256, fewer at narrow beams) and short 4×4 and 5×5 scrambles; the full-length 4×4 and 5×5 solves below needed a much wider beam on a GPU and the fine-tuned network (see Training).
 
@@ -61,7 +61,7 @@ so a child is promising when its parent is close to solved and the network likes
 1. Solve a 3×3 with the **Search tree** view open. Each column is a step, each dot a state the beam kept (best at the top), coloured by the network's distance estimate. The ink line is the solution.
 2. Solve the same scramble at a beam of 32 and at 256. The narrow beam is faster and sometimes gets lost; the wide one rarely does.
 3. Pause at the start of a solution and compare **Its estimate** with **Really left**. Step forward and watch the gap close.
-4. Try a 4×4 or 5×5 benchmark: these are 180- to 261-move scrambles solved on an H100, replayed move by move.
+4. Try a 4×4, 5×5 or 6×6 benchmark: these are 180- to 361-move scrambles solved on a GPU, replayed move by move.
 </Try>
 
 ## Training
@@ -100,7 +100,7 @@ The 2×2 and 3×3 results come from stage 1, the 4×4 from stage 2 (run on an H1
 | This network | **96** | 109 | **104** | **109** | **103** | **109** | **107** | **106** | **92** |
 | CayleyPy | 144 | 109 | 117 | 135 | 130 | 123 | 124 | 129 | 118 |
 
-The 6×6 is read as 252 tokens by the same architecture. After stage 4 the network solved one of the three full-length 6×6 scrambles tried so far: 170 of its 216 stickers started out of place, and the search found a 235-move solution at step 245 of 250, replayed to the solved cube. The other two searches got within a few stickers of solved and stalled on edge parity, a single swapped pair of edge pieces that only a long fixed sequence of moves undoes. The 4×4 and 5×5 benchmarks in the demo replay stage 2 solves recorded on an H100; everything else on this page, the live solver, the search tree and the animation, uses stage 1.
+The 6×6 is read as 252 tokens by the same architecture. After stage 4 the network solved one of the three full-length 6×6 scrambles tried so far: 170 of its 216 stickers started out of place, and the search found a 235-move solution at step 245 of 250, replayed to the solved cube. The other two searches got within a few stickers of solved and stalled on edge parity, a single swapped pair of edge pieces that only a long fixed sequence of moves undoes. In the demo, the 4×4 benchmarks replay stage 2 solves recorded on an H100, the 5×5 benchmarks replay solves by an earlier stage 3 network (trained on fewer solution paths) recorded on the RTX 5070, and the 6×6 replays the stage 4 solve above; everything else on this page, the live solver, the search tree and the animation, uses stage 1.
 
 ### A very different training budget
 
