@@ -20,7 +20,7 @@ const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
 const SPEEDS = { slow: 620, normal: 360, fast: 170 } as const;
 type Speed = keyof typeof SPEEDS;
-type Size = "2" | "3" | "4" | "5";
+type Size = "2" | "3" | "4" | "5" | "6";
 type View = "cube" | "tree";
 type Phase = "loading" | "ready" | "scrambling" | "searching" | "solved" | "failed" | "error";
 
@@ -59,6 +59,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const [size, setSize] = useState<Size>("3");
   const N = Number(size);
   const big = N >= 4;
+  /** 6x6x6: no browser network for this size, so it only replays recorded solves. */
+  const replayOnly = N >= 6;
   const [cube, setCube] = useState<Cube | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [showcase, setShowcase] = useState<Showcase | null>(null);
@@ -240,7 +242,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     };
   }, [activated]);
 
-  // ---- Predetermined 4x4x4 / 5x5x5 scrambles, fetched the first time a big cube is chosen.
+  // ---- Predetermined 4x4x4 to 6x6x6 scrambles, fetched the first time a big cube is chosen.
   useEffect(() => {
     if (!big || showcase) return;
     fetch(`${BASE}showcase.json`)
@@ -276,8 +278,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         const plan = devicePlan();
         // Big cubes only search live on WebGPU, so a device known to run on the CPU never loads them.
         const cpuOnly = plan.cpu || backendRef.current === "wasm";
-        if (!big || !cpuOnly) workerRef.current?.postMessage({ type: "init", N, base: BASE, cpu: plan.cpu, small: plan.small, threads: plan.threads } satisfies WorkerIn);
-        if (manifest || (big && cpuOnly)) setPhase("ready");
+        if (!replayOnly && (!big || !cpuOnly)) workerRef.current?.postMessage({ type: "init", N, base: BASE, cpu: plan.cpu, small: plan.small, threads: plan.threads } satisfies WorkerIn);
+        if (manifest || (big && cpuOnly) || replayOnly) setPhase("ready");
       })
       .catch((err: Error) => {
         setPhase("error");
@@ -324,11 +326,11 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   // ---- Model reading of a fresh scramble (value and policy before any search).
   const evaluateStart = useCallback(
     (moves: number[], start?: Uint8Array | null) => {
-      if (!workerRef.current || (!moves.length && !start) || (big && backend !== "webgpu")) return;
+      if (!workerRef.current || (!moves.length && !start) || (big && backend !== "webgpu") || replayOnly) return;
       const id = (evalId.current = 1_000_000 + ++requestId.current);
       workerRef.current.postMessage({ type: "evaluate", id, N, base: BASE, start: start ? Array.from(start) : undefined, scramble: moves, path: [] } satisfies WorkerIn);
     },
-    [N, big, backend],
+    [N, big, backend, replayOnly],
   );
 
   // ---- Actions
@@ -432,7 +434,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
       return;
     }
     if (!live && entry) {
-      // Recorded solve: benchmarks (found on an H100), or a warm-up on a device without WebGPU.
+      // Recorded solve: benchmarks (found on a GPU), or a warm-up on a device without WebGPU.
       setRecorded(entry);
       setSolution(entry.solution);
       setTrace(entry.trace);
@@ -583,7 +585,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         label="Cube size"
         value={size}
         onChange={(v) => { if (!busy) { setPlaying(false); setSize(v); } }}
-        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }]}
+        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }, { value: "6", label: "6×6" }]}
       />
       {solution && (
         <div className="flex items-center gap-1.5" role="group" aria-label="Step through the solution">
@@ -649,8 +651,11 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
             <>
               <p className="font-bold">Recorded on an {shown.gpu ?? "H100"}</p>
               <p className="mt-1 text-ink-soft">
-                The same network, fine-tuned on 4×4 and 5×5, found this {shown.solution.length}-move solution with a beam of{" "}
-                <span className="num">{shown.beam.toLocaleString("en-US")}</span> states in <span className="num">{shown.seconds}</span> s.
+                The same network, {shown.network ?? "fine-tuned on 4×4 and 5×5,"} found this {shown.solution.length}-move solution with a beam of{" "}
+                <span className="num">{shown.beam.toLocaleString("en-US")}</span> states in{" "}
+                {shown.seconds !== undefined && shown.seconds >= 600
+                  ? <><span className="num">{Math.round(shown.seconds / 60)}</span> minutes.</>
+                  : <><span className="num">{shown.seconds}</span> s.</>}
                 {shown.cayleypy && (
                   <> At equal compute, CayleyPy&apos;s size-specific network {shown.cayleypy.solved ? <>found {shown.cayleypy.length} moves</> : <>found no solution</>}.</>
                 )}

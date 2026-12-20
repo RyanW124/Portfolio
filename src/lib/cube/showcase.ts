@@ -1,4 +1,5 @@
-/** Predetermined 4x4x4 / 5x5x5 scrambles (showcase.json, from Rubiks/scripts/export_web_showcase.py). */
+/** Predetermined 4x4x4 to 6x6x6 scrambles (showcase.json, from Rubiks/scripts/export_web_showcase.py and
+ *  export_web_showcase_extra.py). */
 import type { Trace } from "./protocol";
 
 export type ShowcaseEntry = {
@@ -10,11 +11,13 @@ export type ShowcaseEntry = {
   trace: Trace;
   /** warm-up: step limit of the live search. */
   maxSteps?: number;
-  /** benchmark: the equal-FLOP H100 run. */
+  /** benchmark: a recorded GPU solve. */
   problem?: number;
   loops?: number;
   seconds?: number;
   gpu?: string;
+  /** benchmark: how the finding network was trained, completing "The same network, … found" (default: 4x4/5x5 fine-tune). */
+  network?: string;
   cayleypy?: { solved: boolean; length: number | null; beam: number; seconds: number } | null;
 };
 
