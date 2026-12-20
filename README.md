@@ -16,11 +16,12 @@ A portfolio of machine learning experiments you can run. Every project is a numb
 
 ## Side quests
 
-Smaller projects, in the home page's Side quests section. One has a full write-up:
+Smaller projects, in the home page's Side quests section. Two have a full write-up:
 
 | Side quest | What you can do |
 |---|---|
 | **Regression tests for agent memory** | Step through a toy example of RegMem checking memory updates against item-linked tests, then explore its MemConflict results by question type. |
+| **Where to look inside a looped transformer** | Scrub through every block of every loop in three looped language models and watch where they put the days of the week, then see how reading one of them only at its loop ends can mislead. |
 
 ## How it works
 
