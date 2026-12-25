@@ -8,8 +8,8 @@ color: tomato
 demo: cube-solve
 featured: true
 wip: true
-headline: "First known purely neural solver to solve a full 8×8×8, and 20 of 20 on 6×6×6"
-headlineNote: "To our knowledge. One of the two full 8×8×8 scrambles tried was solved, by a network never trained on an 8×8×8. Solvers with hand-written stages or built-in move sequences are not counted."
+headline: "First known neural solver to solve a full 8×8×8 using only single-layer turns"
+headlineNote: "To our knowledge. One of the two full 8×8×8 scrambles tried was solved, by a network never trained on an 8×8×8. Solvers whose network chooses among built-in move sequences are not counted."
 github: https://github.com/RyanW124/cubeformer
 needs:
   - 2.1M parameters
@@ -127,7 +127,7 @@ The network has never been trained on an 8×8. Reading one directly, it got nowh
 
 Two full scrambles were tried, and **one was solved, in 1,141 moves** (1,059 after merging turns). The three views brought it close within about 500 steps, then stalled. At step 1,000 the network was also given the whole 8×8 as a fourth reading, and it finished 141 steps later. The other scramble is still unsolved after the same treatment. The solve took 67 minutes on A100 GPUs, and the solution was replayed to the solved cube with two independent simulators.
 
-To our knowledge this is the first purely neural solver to solve a full 8×8: a network guiding a search over single layer turns, with no hand-written solving stages and no built-in move sequences. Splitting the cube into 6×6 views is a hand-made step, but it only changes what the network sees. Other solvers reach larger cubes with more structure built in. [Rubiks-N-Solver](https://github.com/its-arnavtech/Rubiks-N-Solver), for example, has a network choose among three-piece move sequences within hand-coded phases, on cubes up to 100×100. Unpublished methods cannot be ruled out.
+To our knowledge this is the first neural solver to solve a full 8×8 using only single-layer turns: the network guides a search over individual turns, with no hand-written solving stages and no built-in move sequences. Splitting the cube into 6×6 views is a hand-made step, but it only changes what the network sees. Other solvers reach larger cubes with more structure built in. [Rubiks-N-Solver](https://github.com/its-arnavtech/Rubiks-N-Solver), for example, has a network choose among three-piece move sequences within hand-coded phases, on cubes up to 100×100. Unpublished methods cannot be ruled out.
 
 In the demo, the 4×4 benchmarks replay stage 2 solves recorded on an H100, the 5×5 benchmarks replay solves by an earlier stage 3 network (trained on fewer solution paths) recorded on the RTX 5070, the 6×6 benchmarks replay one of the 20 solves of stage 5 and the first full solve from stage 4, and the 8×8 replays the solve above; everything else on this page, the live solver, the search tree and the animation, uses stage 1.
 
