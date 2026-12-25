@@ -20,7 +20,7 @@ const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
 const SPEEDS = { slow: 620, normal: 360, fast: 170 } as const;
 type Speed = keyof typeof SPEEDS;
-type Size = "2" | "3" | "4" | "5" | "6";
+type Size = "2" | "3" | "4" | "5" | "6" | "8";
 type View = "cube" | "tree";
 type Phase = "loading" | "ready" | "scrambling" | "searching" | "solved" | "failed" | "error";
 
@@ -59,7 +59,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const [size, setSize] = useState<Size>("3");
   const N = Number(size);
   const big = N >= 4;
-  /** 6x6x6: no browser network for this size, so it only replays recorded solves. */
+  /** 6x6x6 and 8x8x8: no browser network for these sizes, so they only replay recorded solves. */
   const replayOnly = N >= 6;
   const [cube, setCube] = useState<Cube | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
@@ -242,7 +242,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     };
   }, [activated]);
 
-  // ---- Predetermined 4x4x4 to 6x6x6 scrambles, fetched the first time a big cube is chosen.
+  // ---- Predetermined 4x4x4 to 8x8x8 scrambles, fetched the first time a big cube is chosen.
   useEffect(() => {
     if (!big || showcase) return;
     fetch(`${BASE}showcase.json`)
@@ -364,7 +364,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     const v = viewRef.current;
     let s = Uint8Array.from(cube.solved);
     v.setState(s);
-    const ms = reduced ? 0 : moves.length > 60 ? 18 : moves.length > 30 ? 55 : 95;
+    const ms = reduced ? 0 : moves.length > 400 ? 8 : moves.length > 60 ? 18 : moves.length > 30 ? 55 : 95;
     for (const m of moves) {
       s = applyMove(cube, s, m);
       await v.turn(m, s, ms);
@@ -562,14 +562,14 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         {goLabel}
       </KitButton>
       {big ? (
-        <div className="flex items-center gap-1.5">
+        <div className="flex max-w-full items-center gap-1.5">
           <label className="sr-only" htmlFor="cube-pick">Predetermined scramble</label>
           <select
             id="cube-pick"
             value={pick}
             disabled={busy || !entries.length}
             onChange={(e) => { setPick(Number(e.target.value)); resetSolution(); setScramble([]); if (cube) viewRef.current?.setState(Uint8Array.from(cube.solved)); setPhase((p) => (p === "loading" || p === "error" ? p : "ready")); }}
-            className="h-10 max-w-[13rem] rounded-full border-[2.5px] border-ink bg-paper px-3 text-[0.9rem] font-bold"
+            className="h-10 min-w-0 max-w-[13rem] rounded-full border-[2.5px] border-ink bg-paper px-3 text-[0.9rem] font-bold"
           >
             {entries.map((e, i) => <option key={i} value={i}>{e.kind === "warmup" ? `Warm-up · ${e.scramble.length} moves` : `Benchmark #${e.problem} · ${e.scramble.length} moves`}</option>)}
           </select>
@@ -585,7 +585,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         label="Cube size"
         value={size}
         onChange={(v) => { if (!busy) { setPlaying(false); setSize(v); } }}
-        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }, { value: "6", label: "6×6" }]}
+        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }, { value: "6", label: "6×6" }, { value: "8", label: "8×8" }]}
       />
       {solution && (
         <div className="flex items-center gap-1.5" role="group" aria-label="Step through the solution">

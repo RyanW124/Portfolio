@@ -25,7 +25,7 @@ export function DemoFrame({
     <figure
       aria-label={title}
       className={[
-        "grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] bg-paper",
+        "grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] bg-paper",
         withSide ? "lg:grid-cols-[minmax(0,1fr)_280px] lg:grid-rows-[1fr_auto]" : "",
       ].join(" ")}
     >

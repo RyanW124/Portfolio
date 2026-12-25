@@ -1,5 +1,5 @@
-/** Predetermined 4x4x4 to 6x6x6 scrambles (showcase.json, from Rubiks/scripts/export_web_showcase.py and
- *  export_web_showcase_extra.py). */
+/** Predetermined 4x4x4 to 8x8x8 scrambles (showcase.json, from Rubiks/scripts/export_web_showcase.py and
+ *  export_web_showcase_extra.py / export_web_showcase_big.py). */
 import type { Trace } from "./protocol";
 
 export type ShowcaseEntry = {
