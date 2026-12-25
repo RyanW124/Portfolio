@@ -8,7 +8,7 @@ A portfolio of machine learning experiments you can run. Every project is a numb
 
 | | Experiment | What you can do |
 |---|---|---|
-| 01 | **One network for every cube size** | Scramble a 2×2 to 5×5 Rubik's cube and watch a single 2.1M-parameter transformer solve it with beam search, running on WebGPU or WASM in your browser. |
+| 01 | **One network for every cube size** | Scramble a 2×2 to 5×5 Rubik's cube and watch a single 2.1M-parameter transformer solve it with beam search, running on WebGPU or WASM in your browser. Replays its full 6×6 and 8×8 solves. |
 | 02 | **ViT gradients expose uncertainty** | Play with a toy contextual bandit comparing greedy, LinUCB and NeuralUCB, the idea behind ViT-UCB's gradient-based exploration. |
 | 03 | **Anime Recommendation** | Pick anime you have seen, or import your MyAnimeList list, and get recommendations from a two-tower network trained on 30 million MyAnimeList list entries, running in your browser next to EASE, with a map of 6,000 shows. |
 
