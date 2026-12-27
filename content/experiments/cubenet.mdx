@@ -1,6 +1,6 @@
 ---
 title: One network for every cube size
-summary: A single 2.1-million-parameter transformer solves Rubik's cubes from 2×2 to 6×6 with the same weights, and has solved a full 8×8 without training on one. Scramble a small one, press Solve, and watch its search grow live in your browser.
+summary: A single 2.1-million-parameter transformer solves Rubik's cubes from 2×2 to 6×6 with the same weights, and a later version solved 20 of 20 full 8×8 scrambles without training on one. Scramble a small one, press Solve, and watch its search grow live in your browser.
 area: Search and transformers
 date: 2026-12-15
 updated: 2026-12-27
@@ -9,7 +9,7 @@ demo: cube-solve
 featured: true
 wip: true
 headline: "First known neural solver to solve a full 8×8×8 using only single-layer turns"
-headlineNote: "To our knowledge. One of the two full 8×8×8 scrambles tried was solved, by a network never trained on an 8×8×8. Solvers whose network chooses among built-in move sequences are not counted."
+headlineNote: "To our knowledge. It solved 20 of 20 new full 8×8×8 scrambles, one search each, and was never trained on an 8×8×8. Solvers whose network chooses among built-in move sequences are not counted."
 github: https://github.com/RyanW124/cubeformer
 needs:
   - 2.1M parameters
@@ -23,7 +23,7 @@ tldr:
   - label: "In your browser"
     text: "It solves all 15 of 15 random 3×3 test scrambles at a beam of 256, live, with WebGPU when available."
   - label: "Status"
-    text: "Work in progress. One network with one search now solves **20 of 20** full scrambles on every size from 2×2 to 6×6. It also solved its **first full 8×8**, one of two tried, without ever training on an 8×8."
+    text: "Work in progress. One network with one search now solves **20 of 20** full scrambles on every size from 2×2 to 6×6. A later version also solved **20 of 20** full 8×8 scrambles, without ever training on an 8×8."
 ---
 
 <Demo id="cube-solve" caption="Pick a size, scramble, then Solve. On 2×2 and 3×3 any scramble works and is solved live; 4×4 to 8×8 replay our three shortest recorded solves of each size, picked from many searches. Switch to Search tree to watch the beam grow, then step through the solution on the cube. Everything runs in your browser, with WebGPU when it is available, otherwise on the CPU." />
@@ -123,11 +123,15 @@ In these runs the network's optional parity inputs (hand-computed bits about the
 
 ### A full 8×8, without training on one
 
-The network has never been trained on an 8×8. Reading one directly, it got nowhere: far from solved, its estimate is flat. But an 8×8 with one of its three inner layer depths left out is an exact 6×6, a size it knows. So the search shows it the three 6×6 cubes inside the 8×8 and averages what it says about them. The 8×8 is solved exactly when all three are.
+A later version of the network, trained on 2×2 to 7×7 only, solved **20 of 20** full random 8×8 scrambles that no network had seen before. The network and the search were fixed beforehand. Each cube got one beam search, with 1,024 network calls a step and at most 2,000 steps. The solutions average **791 moves** (667 to 872, after turns that cancel are removed), and a solve took about three minutes on an RTX 5070.
 
-Two full scrambles were tried, and **one was solved, in 1,141 moves** (1,059 after merging turns). The three views brought it close within about 500 steps, then stalled. At step 1,000 the network was also given the whole 8×8 as a fourth reading, and it finished 141 steps later. The other scramble is still unsolved after the same treatment. The solve took 67 minutes on A100 GPUs, and the solution was replayed to the solved cube with two independent simulators.
+The search knows the turns, the goal and the cube's rotations, but no solving method. The method is in the training data: part of the examples came from hand-written rules (three-piece cycles, a 25-turn swap sequence, a count of wrong pieces), from a classical solver and, on 4×4 and 5×5, from 47 solutions of CayleyPy's networks. No 8×8 position was used for training, but other 8×8 cubes were used to choose between networks and settings.
 
-To our knowledge this is the first neural solver to solve a full 8×8 using only single-layer turns: the network guides a search over individual turns, with no hand-written solving stages and no built-in move sequences. Splitting the cube into 6×6 views is a hand-made step, but it only changes what the network sees. Other solvers reach larger cubes with more structure built in. [Rubiks-N-Solver](https://github.com/its-arnavtech/Rubiks-N-Solver), for example, has a network choose among three-piece move sequences within hand-coded phases, on cubes up to 100×100. Unpublished methods cannot be ruled out.
+The solutions are long: about 2.3 times those of our faster copy of a classical solver, which averages 349 moves on the same 20 cubes.
+
+The first full 8×8 came earlier and needed more help. An 8×8 with one of its three inner layer depths left out is an exact 6×6, so the search showed an earlier network the three 6×6 cubes inside the 8×8, and later the whole cube as well. That solved one of two scrambles, in 1,059 moves. The later version needs no such split: it reads the 8×8 directly.
+
+To our knowledge this is the first neural solver to solve a full 8×8 using only single-layer turns: the network guides a search over individual turns, and the search has no hand-written solving stages and no built-in move sequences. Other solvers reach larger cubes with more structure built in. [Rubiks-N-Solver](https://github.com/its-arnavtech/Rubiks-N-Solver), for example, has a network choose among three-piece move sequences within hand-coded phases, on cubes up to 100×100. Unpublished methods cannot be ruled out.
 
 In the demo, 4×4 to 8×8 replay the three shortest solutions found so far for each size: 43 to 45 moves on 4×4, 78 to 80 on 5×5, 174 to 179 on 6×6, 368 to 389 on 7×7 and 667 to 698 on 8×8. They are the best of many searches, not typical lengths, and they are not the solves in the tables on this page. All start from full random scrambles, and none of the networks was trained on an 8×8. One 6×6 and one 7×7 solve come from stage 5. The rest come from later versions of the same network, trained further on their own searches; their training data also includes examples made by hand-written rules and by a classical solver, and 47 solutions found by CayleyPy's networks. Everything else on this page, the live solver, the search tree and the animation, uses stage 1.
 
@@ -141,5 +145,5 @@ In the demo, 4×4 to 8×8 replay the three shortest solutions found so far for e
 CayleyPy's 5×5 network was trained on about **1,000 times more 5×5 states** than this one (and its 4×4 network on several hundred times more 4×4 states), while this network shares its much smaller budget across six sizes. That is not the whole story: each of this network's training states costs far more compute, because a transformer reading 180 tokens is much heavier than a 4-million-parameter MLP. Counted in floating-point operations, the gap on 5×5 is closer to **four times** than to a thousand.
 
 <Note>
-Ten 4×4 and nine 5×5 problems are small samples, so the differences are indicative, not significant. The 5×5 runs of this network used a desktop RTX 5070 and a 150-step cap; CayleyPy used 230 steps and retries a search that stalls, so on hard problems it spent more compute in total. CayleyPy is also faster in wall-clock time, because its plain MLP uses the GPU more efficiently than attention does. Training states are counted from the training logs (this network: 66 million in stage 1, 0.8 and 0.5 million in stages 2 and 3, whose split by size is not logged, hence the 5×5 range) and the published training code and settings (CayleyPy: 8,192 epochs of about 1,000,000 random-walk states); FLOPs use the usual estimate of three forward passes per training example. Table lengths are slice quarter turns after merging same-axis moves; the demo's move lists have turns that cancel each other removed. The three stage 4 searches on full 6×6 scrambles ran on the RTX 5070 with a 250-step cap; the solved one took about 88 minutes. Twenty of 20 is compatible with a true solve rate of 83 to 100 % (95 % interval). The 2×2 is small enough that its test positions are not new to the network. One solved 8×8 of two is a first, not a solve rate: the fourth reading and a higher step limit were added after seeing the search stall.
+Ten 4×4 and nine 5×5 problems are small samples, so the differences are indicative, not significant. The 5×5 runs of this network used a desktop RTX 5070 and a 150-step cap; CayleyPy used 230 steps and retries a search that stalls, so on hard problems it spent more compute in total. CayleyPy is also faster in wall-clock time, because its plain MLP uses the GPU more efficiently than attention does. Training states are counted from the training logs (this network: 66 million in stage 1, 0.8 and 0.5 million in stages 2 and 3, whose split by size is not logged, hence the 5×5 range) and the published training code and settings (CayleyPy: 8,192 epochs of about 1,000,000 random-walk states); FLOPs use the usual estimate of three forward passes per training example. Table lengths are slice quarter turns after merging same-axis moves; the demo's move lists have turns that cancel each other removed. The three stage 4 searches on full 6×6 scrambles ran on the RTX 5070 with a 250-step cap; the solved one took about 88 minutes. Twenty of 20 is compatible with a true solve rate of 83 to 100 % (95 % interval). The 2×2 is small enough that its test positions are not new to the network. Twenty of 20 on the 8×8 is likewise compatible with a true solve rate of 83 to 100 %; at least 28 searches of full 8×8 cubes by earlier networks had failed.
 </Note>
