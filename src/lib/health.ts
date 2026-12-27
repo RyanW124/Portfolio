@@ -118,7 +118,7 @@ export function siteFiles(): { name: string; href: string; type?: string }[] {
   const files: { name: string; href: string; type?: string }[] = [{ name: "Résumé", href: site.resume, type: "application/pdf" }];
   for (const e of [...getExperiments(), ...getSideQuestPages()]) for (const l of e.links ?? []) if (l.href.startsWith("/")) files.push({ name: `${e.title}: ${l.label}`, href: l.href, type: l.href.endsWith(".pdf") ? "application/pdf" : undefined });
   // The model files the demos fetch (public/models). Update when a demo's files change.
-  const cube = ["manifest.json", "arch.json", "cubenet.weights", "showcase.json", ...[2, 3, 4, 5].flatMap((n) => [`cube_n${n}.json`, `cubenet_n${n}.onnx`])];
+  const cube = ["manifest.json", "arch.json", "cubenet.weights", "showcase.json", "cube_n6.json", "cube_n7.json", "cube_n8.json", ...[2, 3, 4, 5].flatMap((n) => [`cube_n${n}.json`, `cubenet_n${n}.onnx`])];
   for (const f of cube) files.push({ name: `Cube solver: ${f}`, href: `/models/cubenet/${f}` });
   for (const f of ["catalogue.json", "map.json", "model.bin", "model.json", "presets.json", "results.json"]) files.push({ name: `Anime recommender: ${f}`, href: `/models/animerec/${f}` });
   return files;

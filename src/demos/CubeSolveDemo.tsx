@@ -20,7 +20,7 @@ const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
 const SPEEDS = { slow: 620, normal: 360, fast: 170 } as const;
 type Speed = keyof typeof SPEEDS;
-type Size = "2" | "3" | "4" | "5" | "6" | "8";
+type Size = "2" | "3" | "4" | "5" | "6" | "7" | "8";
 type View = "cube" | "tree";
 type Phase = "loading" | "ready" | "scrambling" | "searching" | "solved" | "failed" | "error";
 
@@ -59,8 +59,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const [size, setSize] = useState<Size>("3");
   const N = Number(size);
   const big = N >= 4;
-  /** 6x6x6 and 8x8x8: no browser network for these sizes, so they only replay recorded solves. */
-  const replayOnly = N >= 6;
+  /** 4x4x4 to 8x8x8 only replay recorded solves (our three shortest of each size), so no network is loaded for them. */
+  const replayOnly = big;
   const [cube, setCube] = useState<Cube | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [showcase, setShowcase] = useState<Showcase | null>(null);
@@ -571,7 +571,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
             onChange={(e) => { setPick(Number(e.target.value)); resetSolution(); setScramble([]); if (cube) viewRef.current?.setState(Uint8Array.from(cube.solved)); setPhase((p) => (p === "loading" || p === "error" ? p : "ready")); }}
             className="h-10 min-w-0 max-w-[13rem] rounded-full border-[2.5px] border-ink bg-paper px-3 text-[0.9rem] font-bold"
           >
-            {entries.map((e, i) => <option key={i} value={i}>{e.kind === "warmup" ? `Warm-up · ${e.scramble.length} moves` : `Benchmark #${e.problem} · ${e.scramble.length} moves`}</option>)}
+            {entries.map((e, i) => <option key={i} value={i}>{e.kind === "warmup" ? `Warm-up · ${e.scramble.length} moves` : `#${e.problem} · solved in ${e.solution.length}`}</option>)}
           </select>
           <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || !entry || phase === "loading"}>Scramble</KitButton>
         </div>
@@ -585,7 +585,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         label="Cube size"
         value={size}
         onChange={(v) => { if (!busy) { setPlaying(false); setSize(v); } }}
-        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }, { value: "6", label: "6×6" }, { value: "8", label: "8×8" }]}
+        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }, { value: "6", label: "6×6" }, { value: "7", label: "7×7" }, { value: "8", label: "8×8" }]}
       />
       {solution && (
         <div className="flex items-center gap-1.5" role="group" aria-label="Step through the solution">
@@ -660,7 +660,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
                   <> At equal compute, CayleyPy&apos;s size-specific network {shown.cayleypy.solved ? <>found {shown.cayleypy.length} moves</> : <>found no solution</>}.</>
                 )}
               </p>
-              <p className="mt-1 text-ink-soft">On states this deep, its distance estimate runs well below the moves the solution still needs.</p>
+              {shown.trace.value[0] < 0.8 * shown.solution.length && (
+                <p className="mt-1 text-ink-soft">On states this deep, its distance estimate runs well below the moves the solution still needs.</p>
+              )}
             </>
           ) : (
             <>
