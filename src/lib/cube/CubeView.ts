@@ -2,10 +2,13 @@
  * Three.js view of an N x N x N cube in the kit's style: navy-ink cubie bodies
  * with flat kit-coloured stickers, orbit to look around, eased layer turns.
  *
- * The view is state-driven: sticker meshes stay at fixed positions and show
- * state[i]. A move turns the cubies of its layer in a pivot group by
- * dir * 90 degrees about +axis (the exporter checks this rotation equals the
- * move's permutation), then puts them back and recolours from the new state.
+ * The view is state-driven: stickers stay at fixed positions and show state[i].
+ * A move turns the cubies and stickers of its layer by dir * 90 degrees about
+ * +axis (the exporter checks this rotation equals the move's permutation), then
+ * puts them back and recolours from the new state.
+ *
+ * All cubie bodies are one instanced mesh and all stickers another, so every size
+ * takes two draw calls; 11x11x11 has 602 bodies and 726 stickers.
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -39,13 +42,15 @@ export class CubeView {
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
-  private cubies: { group: THREE.Group; home: THREE.Vector3; pos: number[] }[] = [];
-  private stickerMats: THREE.MeshStandardMaterial[] = [];
+  private bodies!: THREE.InstancedMesh;
+  private stickers!: THREE.InstancedMesh;
+  private bodyHome: { at: THREE.Matrix4; pos: number[] }[] = [];
+  private stickerHome: THREE.Matrix4[] = [];
   private palette = FACE_COLOURS.map((c) => new THREE.Color(c));
   private raf = 0;
   private running = false;
   private frameQueued = false;
-  private anim: { pivot: THREE.Group; axis: THREE.Vector3; angle: number; t0: number; ms: number; done: () => void } | null = null;
+  private anim: { bodies: number[]; stickers: number[]; axis: THREE.Vector3; angle: number; t0: number; ms: number; next: Uint8Array; resolve: () => void } | null = null;
   private resizeObserver: ResizeObserver;
   private disposed = false;
 
@@ -93,33 +98,31 @@ export class CubeView {
   }
 
   private build() {
-    const { N } = this.cube;
-    const body = new RoundedBoxGeometry(0.97, 0.97, 0.97, 3, 0.11);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6, metalness: 0 });
-    const sticker = roundedSquare(0.8, 0.13);
-    const byCubie = new Map<string, number>();
-    this.cube.pos.forEach((p, i) => {
+    const { N, pos, normal, solved } = this.cube;
+    const front = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1);
+    const seen = new Set<string>();
+    pos.forEach((p, i) => {
+      const at = new THREE.Vector3(p[0] / 2, p[1] / 2, p[2] / 2);
       const key = p.join(",");
-      let c = byCubie.get(key);
-      if (c === undefined) {
-        const group = new THREE.Group();
-        const home = new THREE.Vector3(p[0] / 2, p[1] / 2, p[2] / 2);
-        group.position.copy(home);
-        group.add(new THREE.Mesh(body, bodyMat));
-        this.scene.add(group);
-        c = this.cubies.push({ group, home, pos: p }) - 1;
-        byCubie.set(key, c);
+      if (!seen.has(key)) {
+        seen.add(key);
+        this.bodyHome.push({ at: new THREE.Matrix4().setPosition(at), pos: p });
       }
-      const n = this.cube.normal[i];
-      const mat = new THREE.MeshStandardMaterial({ color: this.palette[this.cube.solved[i]], roughness: 0.45, metalness: 0 });
-      this.stickerMats[i] = mat;
-      const mesh = new THREE.Mesh(sticker, mat);
-      const normal = new THREE.Vector3(n[0], n[1], n[2]);
-      mesh.position.copy(normal.clone().multiplyScalar(0.4865));
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
-      this.cubies[c].group.add(mesh);
+      const n = new THREE.Vector3(normal[i][0], normal[i][1], normal[i][2]);
+      this.stickerHome[i] = new THREE.Matrix4().compose(at.addScaledVector(n, 0.4865), new THREE.Quaternion().setFromUnitVectors(front, n), one);
     });
-    void N;
+    // The many small cubies of the largest sizes get simpler corners: 11x11x11 draws about as many triangles as 8x8x8.
+    const body = new RoundedBoxGeometry(0.97, 0.97, 0.97, N > 8 ? 2 : 3, 0.11);
+    this.bodies = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6, metalness: 0 }), this.bodyHome.length);
+    this.stickers = new THREE.InstancedMesh(roundedSquare(0.8, 0.13), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0 }), this.stickerHome.length);
+    this.bodyHome.forEach((b, i) => this.bodies.setMatrixAt(i, b.at));
+    this.stickerHome.forEach((m, i) => this.stickers.setMatrixAt(i, m));
+    this.recolour(solved);
+    for (const mesh of [this.bodies, this.stickers]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
   }
 
   private bottomInset = 0;
@@ -157,13 +160,18 @@ export class CubeView {
   }
 
   setState(state: Uint8Array) {
-    for (let i = 0; i < state.length; i++) this.stickerMats[i].color.copy(this.palette[state[i]]);
+    this.recolour(state);
     this.renderOnce();
+  }
+
+  private recolour(state: ArrayLike<number>) {
+    for (let i = 0; i < state.length; i++) this.stickers.setColorAt(i, this.palette[state[i]]);
+    this.stickers.instanceColor!.needsUpdate = true;
   }
 
   /** Animates move `m`; resolves after the layer is back in place and `next` is shown. */
   turn(m: number, next: Uint8Array, ms: number): Promise<void> {
-    this.finish();
+    this.land();
     // No frames will come while the view is paused (hidden or off screen) or disposed, so a
     // turn then lands at once; waiting for an animation would never resolve.
     if (ms <= 0 || !this.running || this.disposed) {
@@ -172,39 +180,45 @@ export class CubeView {
     }
     const { axis, layer, dir } = this.cube.moves;
     const a = axis[m], coordinate = 2 * layer[m] - (this.cube.N - 1);
-    const pivot = new THREE.Group();
-    this.scene.add(pivot);
-    for (const c of this.cubies) if (c.pos[a] === coordinate) pivot.attach(c.group);
-    const unit = new THREE.Vector3(a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0);
+    const inLayer = (p: number[]) => p[a] === coordinate;
     return new Promise((resolve) => {
       this.anim = {
-        pivot,
-        axis: unit,
+        bodies: this.bodyHome.flatMap((b, i) => (inLayer(b.pos) ? [i] : [])),
+        stickers: this.cube.pos.flatMap((p, i) => (inLayer(p) ? [i] : [])),
+        axis: new THREE.Vector3(a === 0 ? 1 : 0, a === 1 ? 1 : 0, a === 2 ? 1 : 0),
         angle: (dir[m] * Math.PI) / 2,
         t0: performance.now(),
         ms,
-        done: () => {
-          for (const c of [...pivot.children]) {
-            this.scene.attach(c);
-            const cubie = this.cubies.find((x) => x.group === c)!;
-            c.position.copy(cubie.home);
-            c.quaternion.identity();
-          }
-          this.scene.remove(pivot);
-          this.setState(next);
-          resolve();
-        },
+        next,
+        resolve,
       };
       this.requestFrame();
     });
   }
 
+  /** Shows the layer of the turn in progress at `angle` from its home position. */
+  private rotateLayer(angle: number) {
+    if (!this.anim) return;
+    const turned = new THREE.Matrix4().makeRotationAxis(this.anim.axis, angle), at = new THREE.Matrix4();
+    for (const i of this.anim.bodies) this.bodies.setMatrixAt(i, at.multiplyMatrices(turned, this.bodyHome[i].at));
+    for (const i of this.anim.stickers) this.stickers.setMatrixAt(i, at.multiplyMatrices(turned, this.stickerHome[i]));
+    this.bodies.instanceMatrix.needsUpdate = this.stickers.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Ends the turn in progress: layer back home, new colours. Leaves the drawing to the caller. */
+  private land(): boolean {
+    if (!this.anim) return false;
+    const { next, resolve } = this.anim;
+    this.rotateLayer(0);
+    this.anim = null;
+    this.recolour(next);
+    resolve();
+    return true;
+  }
+
   /** Jumps an animation in progress to its end. */
   finish() {
-    if (!this.anim) return;
-    const a = this.anim;
-    this.anim = null;
-    a.done();
+    if (this.land()) this.renderOnce();
   }
 
   /** Points the camera back at the default three-face view. */
@@ -231,9 +245,11 @@ export class CubeView {
       let more = false;
       if (this.anim) {
         const t = Math.min(1, (now - this.anim.t0) / this.anim.ms);
-        this.anim.pivot.quaternion.setFromAxisAngle(this.anim.axis, this.anim.angle * easeInOut(t));
-        if (t >= 1) this.finish();
-        else more = true;
+        if (t >= 1) this.land();
+        else {
+          this.rotateLayer(this.anim.angle * easeInOut(t));
+          more = true;
+        }
       }
       if (this.controls.update()) more = true; // still damping
       this.renderer.render(this.scene, this.camera);
@@ -266,7 +282,8 @@ export class CubeView {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
+      if (o instanceof THREE.InstancedMesh) {
+        o.dispose();
         o.geometry.dispose();
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
       }

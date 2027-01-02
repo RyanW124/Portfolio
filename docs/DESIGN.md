@@ -274,7 +274,7 @@ Chunky kit pills: 40px tall, 2.5px ink outline, bold 0.95rem label, 16px horizon
 - **Link pills** (44px, 20px padding): paper with sun-tint hover for secondary links (Résumé, profiles, "Read how it works"); ink fill with #2b3760 hover for the single primary contact link.
 
 ### Segmented control
-A paper pill (40px, 2.5px ink outline, 3px inset) of radio options; the selected option fills ink with paper text, others hover sun-tint. Used for dataset and mode switches.
+A paper pill (40px, 2.5px ink outline, 3px inset) of radio options; the selected option fills ink with paper text, others hover sun-tint. Used for dataset and mode switches. A list of more than seven options (the cube sizes) has 20px corners and breaks into rows where it does not fit.
 
 ### Slider and Toggle
 The range is a 6px ink track with a white thumb ringed in 3px ink (22px in WebKit); on focus the thumb fills sun with a cobalt ring. The label sits above, bold 0.88rem, with its mono value right-aligned in soft ink. The toggle is a 40 by 24px pill track with a 14px ink knob that slides in 200ms; on fills mint.

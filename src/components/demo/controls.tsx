@@ -46,8 +46,10 @@ export function Segmented<T extends string>({
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  // A long list (the cube sizes) breaks into rows where it does not fit, instead of running off a phone's screen.
+  const many = options.length > 7;
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-10 items-center rounded-full border-[2.5px] border-ink bg-paper p-[3px]">
+    <div role="radiogroup" aria-label={label} className={`inline-flex items-center border-[2.5px] border-ink bg-paper p-[3px] ${many ? "flex-wrap rounded-[20px]" : "h-10 rounded-full"}`}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -58,7 +60,8 @@ export function Segmented<T extends string>({
             aria-checked={on}
             onClick={() => onChange(o.value)}
             className={[
-              "h-full rounded-full text-[0.9rem] font-bold whitespace-nowrap transition-colors",
+              "rounded-full text-[0.9rem] font-bold whitespace-nowrap transition-colors",
+              many ? "h-[29px]" : "h-full",
               options.length > 5 ? "px-2 sm:px-3" : "px-3",
               on ? "bg-ink text-paper" : "hover:bg-sun-tint",
             ].join(" ")}

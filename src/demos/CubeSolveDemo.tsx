@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DemoFrame } from "@/components/demo/DemoFrame";
 import { KitButton, Readout, Segmented, Slider, StatePill } from "@/components/demo/controls";
 import { useInView, useReducedMotion } from "@/components/demo/hooks";
@@ -11,7 +11,7 @@ import { SearchTree } from "@/lib/cube/SearchTree";
 import { applyMove, moveName, prepare, randomScramble, type Cube, type CubeTables, type Manifest } from "@/lib/cube/sim";
 import type { Trace, WorkerIn, WorkerOut } from "@/lib/cube/protocol";
 import type { TreeLayer } from "@/lib/cube/search";
-import type { Showcase, ShowcaseEntry } from "@/lib/cube/showcase";
+import type { RecordedTrace, ShowcaseEntry } from "@/lib/cube/showcase";
 import type { DemoProps } from "./registry";
 import { describeError, reportDemoFailure, reportDemoRun } from "@/lib/track";
 import { NO_WEBGL_MESSAGE, hasWebGL2 } from "@/lib/cube/webgl";
@@ -20,7 +20,8 @@ const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
 const SPEEDS = { slow: 620, normal: 360, fast: 170 } as const;
 type Speed = keyof typeof SPEEDS;
-type Size = "2" | "3" | "4" | "5" | "6" | "7" | "8";
+const SIZES = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11"] as const;
+type Size = (typeof SIZES)[number];
 type View = "cube" | "tree";
 type Phase = "loading" | "ready" | "scrambling" | "searching" | "solved" | "failed" | "error";
 
@@ -59,11 +60,11 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const [size, setSize] = useState<Size>("3");
   const N = Number(size);
   const big = N >= 4;
-  /** 4x4x4 to 8x8x8 only replay recorded solves (our three shortest of each size), so no network is loaded for them. */
+  /** 4x4x4 to 11x11x11 only replay recorded solves (our three shortest of each size), so no network is loaded for them. */
   const replayOnly = big;
   const [cube, setCube] = useState<Cube | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
-  const [showcase, setShowcase] = useState<Showcase | null>(null);
+  const [showcase, setShowcase] = useState<Partial<Record<Size, ShowcaseEntry[]>>>({});
   const [pick, setPick] = useState(0);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -73,8 +74,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const [customStart, setCustomStart] = useState<Uint8Array | null>(null);
   const [editing, setEditing] = useState(false);
   const [solution, setSolution] = useState<number[] | null>(null);
-  const [trace, setTrace] = useState<Trace | null>(null);
-  const [startTrace, setStartTrace] = useState<Trace | null>(null);
+  const [trace, setTrace] = useState<Trace | RecordedTrace | null>(null);
+  const [startTrace, setStartTrace] = useState<Trace | RecordedTrace | null>(null);
   const [recorded, setRecorded] = useState<ShowcaseEntry | null>(null);
   const [layers, setLayers] = useState<TreeLayer[]>([]);
   const [solvedFrom, setSolvedFrom] = useState<{ slot: number; action: number } | undefined>();
@@ -106,12 +107,14 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const beamIndexRef = useRef(beamIndex);
   beamIndexRef.current = beamIndex;
 
-  const entries = big ? showcase?.sizes[size] ?? [] : [];
+  const entries = showcase[size] ?? [];
   const entry = big ? entries[pick] ?? null : null;
   const beam = BEAMS[beamIndex];
   const sizeInfo = manifest?.sizes.find((s) => s.N === N);
   const maxSteps = entry?.maxSteps ?? sizeInfo?.maxSteps ?? (N === 2 ? 20 : 40);
   const turnMs = reduced ? 0 : SPEEDS[speed];
+  /** Playback of a solution above 700 moves (9x9x9 and up) is sped up, so that it takes minutes and not a quarter of an hour. */
+  const pace = Math.min(1, 700 / (solution?.length || 1));
   // Big-cube warm-ups default to the beam they were verified at.
   useEffect(() => {
     if (entry?.kind === "warmup" && !beamTouched.current) {
@@ -138,6 +141,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     return out;
   }, [cube, customStart, scramble, solution]);
   const L = solution?.length ?? 0;
+  /** Room for the longest move number, so that the readouts stay in place while it counts. */
+  const digits = Math.max(3, String(L).length);
   /** The hand-entered start, as the worker messages carry it. */
   const startMsg = customStart ? Array.from(customStart) : undefined;
 
@@ -242,17 +247,22 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     };
   }, [activated]);
 
-  // ---- Predetermined 4x4x4 to 8x8x8 scrambles, fetched the first time a big cube is chosen.
+  // ---- Predetermined 4x4x4 to 11x11x11 scrambles, one file a size, fetched the first time that size is chosen.
   useEffect(() => {
-    if (!big || showcase) return;
-    fetch(`${BASE}showcase.json`)
-      .then((r) => (r.ok ? (r.json() as Promise<Showcase>) : Promise.reject(new Error("showcase.json is missing"))))
-      .then(setShowcase)
+    if (!big || showcase[size]) return;
+    let current = true;
+    fetch(`${BASE}showcase_n${size}.json`)
+      .then((r) => (r.ok ? (r.json() as Promise<ShowcaseEntry[]>) : Promise.reject(new Error(`the recorded ${size}×${size} solves are missing`))))
+      .then((list) => setShowcase((s) => ({ ...s, [size]: list })))
       .catch((err: Error) => {
+        if (!current) return;
         setPhase("error");
         setError(err.message);
       });
-  }, [big, showcase]);
+    return () => {
+      current = false;
+    };
+  }, [big, size, showcase]);
 
   // ---- Tables + view for the chosen size. The worker loads the matching graph (the weights are
   // shared by every size); phones on the CPU path never load a 4x4x4 / 5x5x5 graph, since every
@@ -365,9 +375,11 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     let s = Uint8Array.from(cube.solved);
     v.setState(s);
     const ms = reduced ? 0 : moves.length > 400 ? 8 : moves.length > 60 ? 18 : moves.length > 30 ? 55 : 95;
-    for (const m of moves) {
+    // Even the fastest turn takes two frames, so at most 300 turns are drawn: 6x6x6 and up draw every second to fourth one.
+    const stride = Math.ceil(moves.length / 300);
+    for (const [i, m] of moves.entries()) {
       s = applyMove(cube, s, m);
-      await v.turn(m, s, ms);
+      if ((i + 1) % stride === 0 || i === moves.length - 1) await v.turn(m, s, ms);
     }
     animating.current = false;
     setCustomStart(null);
@@ -396,7 +408,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     if (big) {
       if (!entry) return;
       if (!(await playScramble(entry.scramble))) return;
-      setStartTrace({ value: [entry.trace.value[0]], logits: entry.trace.logits.slice(0, cube.nMoves) });
+      setStartTrace(entry.trace);
       setStatus(`Scrambled: ${entry.label}.`);
       return;
     }
@@ -470,7 +482,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   );
 
   const stepBy = useCallback(
-    async (delta: 1 | -1) => {
+    async (delta: 1 | -1, ms = turnMs) => {
       const v = viewRef.current;
       if (!v || !solution || animating.current) return;
       const from = kRef.current, to = from + delta;
@@ -478,11 +490,18 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
       animating.current = true;
       const move = delta === 1 ? solution[from] : solution[from - 1] ^ 1;
       setK(to);
-      await v.turn(move, path[to], view === "cube" ? turnMs : 0);
+      await v.turn(move, path[to], view === "cube" ? ms : 0);
       animating.current = false;
     },
     [solution, path, L, turnMs, view],
   );
+
+  /** The solution in runs of RUN moves, so that a step re-renders one run of the strip and not thousands of buttons. */
+  const runs = useMemo(() => {
+    const all = solution ?? [];
+    return Array.from({ length: Math.ceil(all.length / RUN) }, (_, r) => all.slice(r * RUN, (r + 1) * RUN));
+  }, [solution]);
+  const pickMove = useCallback((i: number) => { setPlaying(false); jumpTo(i + 1); }, [jumpTo]);
 
   // ---- Playback loop
   useEffect(() => {
@@ -491,15 +510,15 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     (async () => {
       await sleep(reduced ? 0 : 250);
       while (!cancelled && kRef.current < L) {
-        await stepBy(1);
-        await sleep(reduced ? 300 : view === "tree" ? 260 : big && L > 60 ? 25 : 70);
+        await stepBy(1, turnMs * pace);
+        await sleep(reduced ? 300 : view === "tree" ? 260 : big && L > 60 ? 25 * pace : 70);
       }
       if (!cancelled) setPlaying(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [playing, solution, L, stepBy, reduced, view, big]);
+  }, [playing, solution, L, stepBy, turnMs, reduced, view, big, pace]);
 
   useEffect(() => {
     if (solution && k === L && L > 0) setStatus(`Solved. ${L} moves.`);
@@ -532,8 +551,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     const idx = solution ? k : 0;
     if (!t || idx >= t.value.length) return null;
     const A = cube.nMoves;
-    const probs = softmax(t.logits.slice(idx * A, (idx + 1) * A));
-    const top = probs.map((p, m) => ({ m, p })).sort((a, b) => b.p - a.p).slice(0, 3);
+    const top = "top" in t
+      ? [0, 2, 4].map((j) => ({ m: t.top[6 * idx + j], p: t.top[6 * idx + j + 1] / 1000 }))
+      : softmax(t.logits.slice(idx * A, (idx + 1) * A)).map((p, m) => ({ m, p })).sort((a, b) => b.p - a.p).slice(0, 3);
     return { value: t.value[idx], top, next: solution && k < L ? solution[k] : null };
   }, [cube, solution, trace, startTrace, k, L]);
 
@@ -562,7 +582,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         {goLabel}
       </KitButton>
       {big ? (
-        <div className="flex max-w-full items-center gap-1.5">
+        <>
+          <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || !entry || phase === "loading"}>Scramble</KitButton>
           <label className="sr-only" htmlFor="cube-pick">Predetermined scramble</label>
           <select
             id="cube-pick"
@@ -571,10 +592,9 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
             onChange={(e) => { setPick(Number(e.target.value)); resetSolution(); setScramble([]); if (cube) viewRef.current?.setState(Uint8Array.from(cube.solved)); setPhase((p) => (p === "loading" || p === "error" ? p : "ready")); }}
             className="h-10 min-w-0 max-w-[13rem] rounded-full border-[2.5px] border-ink bg-paper px-3 text-[0.9rem] font-bold"
           >
-            {entries.map((e, i) => <option key={i} value={i}>{e.kind === "warmup" ? `Warm-up · ${e.scramble.length} moves` : `#${e.problem} · solved in ${e.solution.length}`}</option>)}
+            {entries.map((e, i) => <option key={i} value={i}>{e.kind === "warmup" ? `Warm-up · ${e.scramble.length} moves` : `#${e.problem} · solved in ${e.solution.length.toLocaleString("en-US")}`}</option>)}
           </select>
-          <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || !entry || phase === "loading"}>Scramble</KitButton>
-        </div>
+        </>
       ) : (
         <>
           <KitButton icon="shuffle" onClick={() => void doScramble()} disabled={!cube || cube.N !== N || busy || phase === "loading" || editing}>Scramble</KitButton>
@@ -585,7 +605,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         label="Cube size"
         value={size}
         onChange={(v) => { if (!busy) { setPlaying(false); setSize(v); } }}
-        options={[{ value: "2", label: "2×2" }, { value: "3", label: "3×3" }, { value: "4", label: "4×4" }, { value: "5", label: "5×5" }, { value: "6", label: "6×6" }, { value: "7", label: "7×7" }, { value: "8", label: "8×8" }]}
+        options={SIZES.map((n) => ({ value: n, label: `${n}×${n}` }))}
       />
       {solution && (
         <div className="flex items-center gap-1.5" role="group" aria-label="Step through the solution">
@@ -595,7 +615,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         </div>
       )}
       {solution && !compact && (
-        <Slider label="Move" value={k} min={0} max={L} step={1} onChange={(v) => { setPlaying(false); jumpTo(v); }} format={(v) => `${String(v).padStart(3, " ")} / ${L}`} />
+        <Slider label="Move" value={k} min={0} max={L} step={1} onChange={(v) => { setPlaying(false); jumpTo(v); }} format={(v) => `${String(v).padStart(digits, " ")} / ${L}`} />
       )}
       {!compact && (
         <Segmented label="Turn speed" value={speed} onChange={setSpeed} options={[{ value: "slow", label: "Slow" }, { value: "normal", label: "1×" }, { value: "fast", label: "Fast" }]} />
@@ -604,7 +624,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         {phase === "searching" && progress ? (
           <Readout label="Search step" value={`${String(progress.step).padStart(2, " ")}/${maxSteps}`} />
         ) : solution ? (
-          <Readout label="Moves" value={`${String(k).padStart(3, " ")}/${L}`} />
+          <Readout label="Moves" value={`${String(k).padStart(digits, " ")}/${L}`} />
         ) : null}
         <StatePill state={state.word} tone={state.tone} />
       </div>
@@ -619,7 +639,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         <p className="mb-2 text-[0.82rem] font-bold">What the network sees</p>
         <dl className="grid grid-cols-2 gap-x-4">
           <Readout label="Its estimate" value={reading ? `${reading.value.toFixed(1).padStart(5, " ")} moves` : "   – "} />
-          <Readout label="Really left" value={solution ? `${String(L - k).padStart(3, " ")} moves` : "  – "} />
+          <Readout label="Really left" value={solution ? `${String(L - k).padStart(digits, " ")} moves` : "  – "} />
         </dl>
         <div className="mt-3 flex flex-col gap-1.5" role="list" aria-label="The network's three favourite next moves">
           {solution && k === L ? (
@@ -651,7 +671,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
             <>
               <p className="font-bold">Recorded on an {shown.gpu ?? "H100"}</p>
               <p className="mt-1 text-ink-soft">
-                The same network, {shown.network ?? "fine-tuned on 4×4 and 5×5,"} found this {shown.solution.length}-move solution with a beam of{" "}
+                The same network, {shown.network ?? "fine-tuned on 4×4 and 5×5,"} found this {shown.solution.length.toLocaleString("en-US")}-move solution with a beam of{" "}
                 <span className="num">{shown.beam.toLocaleString("en-US")}</span> states in{" "}
                 {shown.seconds !== undefined && shown.seconds >= 600
                   ? <><span className="num">{Math.round(shown.seconds / 60)}</span> minutes.</>
@@ -791,22 +811,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
           {solution && cube && view === "cube" && (
             <div className="absolute inset-x-3 bottom-3">
               <div ref={stripRef} className="flex gap-1 overflow-x-auto rounded-full border-[2.5px] border-ink bg-paper p-1 [scrollbar-width:none]" role="list" aria-label="Solution moves; select one to jump there">
-                {solution.map((m, i) => (
-                  <button
-                    key={i}
-                    role="listitem"
-                    type="button"
-                    data-move={i}
-                    onClick={() => { setPlaying(false); jumpTo(i + 1); }}
-                    aria-current={i === k - 1 ? "step" : undefined}
-                    aria-label={`Move ${i + 1}: ${moveName(cube, m)}`}
-                    className={[
-                      "num h-7 min-w-9 shrink-0 rounded-full border-[2px] px-1.5 text-[0.8rem] font-bold transition-colors",
-                      i < k ? "border-ink bg-ink text-paper" : i === k ? "border-ink bg-sun" : "border-transparent bg-paper text-ink-soft hover:border-ink",
-                    ].join(" ")}
-                  >
-                    {moveName(cube, m)}
-                  </button>
+                {runs.map((moves, r) => (
+                  <MoveRun key={r} cube={cube} moves={moves} from={r * RUN} k={Math.max(-1, Math.min(RUN + 1, k - r * RUN))} onPick={pickMove} />
                 ))}
               </div>
             </div>
@@ -850,6 +856,29 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     </div>
   );
 }
+
+const RUN = 50;
+
+/** One run of the solution strip: the moves from number `from` on, with `k` counted from there. */
+const MoveRun = memo(function MoveRun({ cube, moves, from, k, onPick }: { cube: Cube; moves: number[]; from: number; k: number; onPick: (i: number) => void }) {
+  return moves.map((m, i) => (
+    <button
+      key={i}
+      role="listitem"
+      type="button"
+      data-move={from + i}
+      onClick={() => onPick(from + i)}
+      aria-current={i === k - 1 ? "step" : undefined}
+      aria-label={`Move ${from + i + 1}: ${moveName(cube, m)}`}
+      className={[
+        "num h-7 min-w-9 shrink-0 rounded-full border-[2px] px-1.5 text-[0.8rem] font-bold transition-colors",
+        i < k ? "border-ink bg-ink text-paper" : i === k ? "border-ink bg-sun" : "border-transparent bg-paper text-ink-soft hover:border-ink",
+      ].join(" ")}
+    >
+      {moveName(cube, m)}
+    </button>
+  ));
+});
 
 /** Shown in place of the whole demo when the browser cannot make a WebGL context. */
 function NoWebGL() {
