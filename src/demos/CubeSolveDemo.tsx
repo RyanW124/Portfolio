@@ -18,8 +18,13 @@ import { NO_WEBGL_MESSAGE, hasWebGL2 } from "@/lib/cube/webgl";
 
 const BASE = "/models/cubenet/";
 const BEAMS = [32, 64, 128, 256, 512, 1024];
-const SPEEDS = { slow: 620, normal: 360, fast: 170 } as const;
-type Speed = keyof typeof SPEEDS;
+/** Playback speeds, as multiples of the normal one. */
+const SPEEDS = ["0.5", "1", "2", "4", "8"] as const;
+type Speed = (typeof SPEEDS)[number];
+/** One turn at normal speed (ms). */
+const TURN_MS = 360;
+/** The shortest turn that still shows: two frames. Faster playback puts several moves into one drawn turn. */
+const MIN_TURN_MS = 30;
 const SIZES = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11"] as const;
 type Size = (typeof SIZES)[number];
 type View = "cube" | "tree";
@@ -83,7 +88,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const viewChosen = useRef(false);
   const [k, setK] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<Speed>("normal");
+  const [speed, setSpeed] = useState<Speed>("1");
   const [beamIndex, setBeamIndex] = useState(3);
   const beamTouched = useRef(false);
   const [progress, setProgress] = useState<{ step: number; scored: number; seconds: number } | null>(null);
@@ -112,9 +117,15 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   const beam = BEAMS[beamIndex];
   const sizeInfo = manifest?.sizes.find((s) => s.N === N);
   const maxSteps = entry?.maxSteps ?? sizeInfo?.maxSteps ?? (N === 2 ? 20 : 40);
-  const turnMs = reduced ? 0 : SPEEDS[speed];
+  const rate = Number(speed);
+  /** One step by hand: never faster than 2×, so that it can be followed. */
+  const turnMs = reduced ? 0 : TURN_MS / Math.min(rate, 2);
   /** Playback of a solution above 700 moves (9x9x9 and up) is sped up, so that it takes minutes and not a quarter of an hour. */
   const pace = Math.min(1, 700 / (solution?.length || 1));
+  /** Time for one move in playback, the turn and the pause after it (ms). */
+  const perMove = ((view === "tree" ? 260 : TURN_MS + (big && (solution?.length ?? 0) > 60 ? 25 : 70)) * pace) / rate;
+  /** Too quick for the move strip to glide along. */
+  const quick = playing && perMove < 150;
   // Big-cube warm-ups default to the beam they were verified at.
   useEffect(() => {
     if (entry?.kind === "warmup" && !beamTouched.current) {
@@ -128,8 +139,8 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   useEffect(() => {
     const strip = stripRef.current;
     const chip = strip?.querySelector<HTMLElement>(`[data-move="${Math.min(k, (solution?.length ?? 1) - 1)}"]`);
-    if (strip && chip) strip.scrollTo({ left: chip.offsetLeft - strip.clientWidth / 2 + chip.clientWidth / 2, behavior: reduced ? "auto" : "smooth" });
-  }, [k, solution, reduced]);
+    if (strip && chip) strip.scrollTo({ left: chip.offsetLeft - strip.clientWidth / 2 + chip.clientWidth / 2, behavior: reduced || quick ? "auto" : "smooth" });
+  }, [k, solution, reduced, quick]);
 
   // States along the current path: start (scrambled) then one per solution move.
   const path = useMemo(() => {
@@ -481,16 +492,18 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
     [path, L],
   );
 
+  /** Goes `delta` moves on, or one back, in one drawn turn: of several moves only the last is seen turning. */
   const stepBy = useCallback(
-    async (delta: 1 | -1, ms = turnMs) => {
+    async (delta: number, ms = turnMs) => {
       const v = viewRef.current;
       if (!v || !solution || animating.current) return;
       const from = kRef.current, to = from + delta;
       if (to < 0 || to > L) return;
       animating.current = true;
-      const move = delta === 1 ? solution[from] : solution[from - 1] ^ 1;
+      const move = delta > 0 ? solution[to - 1] : solution[to] ^ 1;
       setK(to);
-      await v.turn(move, path[to], view === "cube" ? ms : 0);
+      kRef.current = to; // playback may ask again before the next render
+      await v.turn(move, path[to], view === "cube" ? ms : 0, delta > 1 ? path[to - 1] : undefined);
       animating.current = false;
     },
     [solution, path, L, turnMs, view],
@@ -503,22 +516,31 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
   }, [solution]);
   const pickMove = useCallback((i: number) => { setPlaying(false); jumpTo(i + 1); }, [jumpTo]);
 
-  // ---- Playback loop
+  // ---- Playback loop: it follows the clock, so 8× is eight times 1× on a slow device and on a solution of thousands of moves too.
   useEffect(() => {
     if (!playing || !solution) return;
     let cancelled = false;
+    // One drawn turn: as long as the speed allows, less a frame for the work between two turns. Reduced motion jumps instead, three times a second at most.
+    const drawn = reduced ? 300 : Math.max(MIN_TURN_MS, Math.min((TURN_MS * pace) / rate, perMove - 17));
     (async () => {
       await sleep(reduced ? 0 : 250);
+      let due = performance.now(); // when the move on screen had to be there
       while (!cancelled && kRef.current < L) {
-        await stepBy(1, turnMs * pace);
-        await sleep(reduced ? 300 : view === "tree" ? 260 : big && L > 60 ? 25 * pace : 70);
+        const now = performance.now();
+        if (now - due > 500) due = now; // after a break (a hidden tab) go on from here instead of leaping ahead
+        const moves = Math.min(L - kRef.current, Math.max(1, Math.round((now + drawn - due) / perMove)));
+        due += moves * perMove;
+        await stepBy(moves, reduced ? 0 : drawn);
+        const wait = due - performance.now();
+        // A step that was not drawn (hidden tab, search tree, reduced motion) still has to give the browser a moment.
+        if (wait > 0 || performance.now() - now < 10) await sleep(Math.max(0, wait));
       }
       if (!cancelled) setPlaying(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, [playing, solution, L, stepBy, turnMs, reduced, view, big, pace]);
+  }, [playing, solution, L, stepBy, reduced, pace, rate, perMove]);
 
   useEffect(() => {
     if (solution && k === L && L > 0) setStatus(`Solved. ${L} moves.`);
@@ -618,7 +640,7 @@ export default function CubeSolveDemo({ compact }: DemoProps) {
         <Slider label="Move" value={k} min={0} max={L} step={1} onChange={(v) => { setPlaying(false); jumpTo(v); }} format={(v) => `${String(v).padStart(digits, " ")} / ${L}`} />
       )}
       {!compact && (
-        <Segmented label="Turn speed" value={speed} onChange={setSpeed} options={[{ value: "slow", label: "Slow" }, { value: "normal", label: "1×" }, { value: "fast", label: "Fast" }]} />
+        <Segmented label="Playback speed" value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s}×` }))} />
       )}
       <div className="ml-auto flex items-center gap-5">
         {phase === "searching" && progress ? (

@@ -295,7 +295,7 @@ A paper figure: plot area (with an optional 280px side column of linked views on
 An ordered list under a 3px ink rule; each row has a 44px circular number badge filled with the experiment's color (2.5px ink outline), a card title that gains a 3px ink underline on hover, a soft-ink summary, area and date, and an arrow that nudges right.
 
 ### Prose asides
-**Try this:** sun-tint card, 3px ink outline, 6px corners, flask icon and display label. **Worth knowing (Note):** transparent with a dashed 3px ink outline. Code blocks are ink panels with #f3f4f8 mono text; inline code is paper with a 1.5px faint-ink outline and 4px corners. Tables use a 3px ink header rule and faint 1.5px row rules with tabular numerals.
+**Try this:** sun-tint card, 3px ink outline, 6px corners, flask icon and display label. **Worth knowing (Note):** transparent with a dashed 3px ink outline. Code blocks are ink panels with #f3f4f8 mono text; inline code is paper with a 1.5px faint-ink outline and 4px corners. Tables use a 3px ink header rule and faint 1.5px row rules with tabular numerals. **Results tables** (`<Results title="…" color="…">` around a Markdown table) sit in an ink-outlined box under a title bar, with rows from edge to edge: the bar takes the experiment's kit color on the page's one or two main tables and stays board-colored on the rest. Rows whose first cell is bold get the kit tint; they are the ones to look at.
 
 ## Do's and Don'ts
 

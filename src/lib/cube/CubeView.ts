@@ -169,8 +169,8 @@ export class CubeView {
     this.stickers.instanceColor!.needsUpdate = true;
   }
 
-  /** Animates move `m`; resolves after the layer is back in place and `next` is shown. */
-  turn(m: number, next: Uint8Array, ms: number): Promise<void> {
+  /** Animates move `m`; resolves after the layer is back in place and `next` is shown. With `from`, the cube jumps to that state first. */
+  turn(m: number, next: Uint8Array, ms: number, from?: Uint8Array): Promise<void> {
     this.land();
     // No frames will come while the view is paused (hidden or off screen) or disposed, so a
     // turn then lands at once; waiting for an animation would never resolve.
@@ -178,6 +178,7 @@ export class CubeView {
       this.setState(next);
       return Promise.resolve();
     }
+    if (from) this.recolour(from);
     const { axis, layer, dir } = this.cube.moves;
     const a = axis[m], coordinate = 2 * layer[m] - (this.cube.N - 1);
     const inLayer = (p: number[]) => p[a] === coordinate;

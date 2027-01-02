@@ -204,6 +204,22 @@
   .prose-kit table { width: 100%; border-collapse: collapse; font-size: 1rem; }
   .prose-kit th { text-align: left; font-weight: 700; border-bottom: 3px solid var(--color-ink); padding: 0.4em 0.75em 0.4em 0; }
   .prose-kit td { border-bottom: 1.5px solid var(--color-ink-faint); padding: 0.45em 0.75em 0.45em 0; font-variant-numeric: tabular-nums; }
+  /* A results table in its box (Results in src/components/mdx/components.tsx): rows run from edge to edge, and a bold first cell marks a row to look at. */
+  .prose-kit .results { margin-top: 1.6em; }
+  .prose-kit .results + * { margin-top: 1.1em; }
+  .prose-kit .results th { border-bottom-width: 2px; line-height: 1.3; vertical-align: bottom; }
+  .prose-kit .results td { line-height: 1.4; }
+  .prose-kit .results td[style*="right"] { white-space: nowrap; }
+  .prose-kit .results :is(th, td):first-child { padding-left: 1rem; }
+  .prose-kit .results :is(th, td):last-child { padding-right: 1rem; }
+  .prose-kit .results tbody tr:last-child td { border-bottom: 0; }
+  .prose-kit .results tbody tr:has(td:first-child strong) { background: var(--results-tint); }
+  @media (max-width: 640px) {
+    .prose-kit .results table { font-size: 0.9rem; }
+    .prose-kit .results :is(th, td) { padding-right: 0.4rem; }
+    .prose-kit .results :is(th, td):first-child { padding-left: 0.75rem; }
+    .prose-kit .results :is(th, td):last-child { padding-right: 0.75rem; }
+  }
   .prose-kit .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; margin: 1.4em 0; }
   .prose-kit .katex { font-size: 1.08em; }
   @media (max-width: 640px) {

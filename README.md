@@ -60,7 +60,7 @@ docs/                  design notes and maintainer guides
 
 1. Copy `content/experiments/_template.mdx` to `content/experiments/<slug>.mdx`. The file name becomes the URL.
 2. Fill in the frontmatter (`title`, `summary`, `area`, `date`, and optionally `color`, `needs`, `demo`, `featured`, `wip`, `number`, `github`, `links`).
-3. Write the body in MDX. Out of the box you get `$math$`, `<Demo id="..." />`, `<LinePlot />`, `<Figure />`, `<Try>` and `<Note>`.
+3. Write the body in MDX. Out of the box you get `$math$`, `<Demo id="..." />`, `<LinePlot />`, `<Figure />`, `<Results>` (a Markdown table in a titled box), `<Try>` and `<Note>`.
 
 A new interactive demo is a component in `src/demos/` plus one line in `src/demos/registry.ts`. Maintainer notes for the cube solver's exported model are in [docs/cubenet.md](docs/cubenet.md).
 

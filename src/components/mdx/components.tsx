@@ -2,6 +2,7 @@ import type { MDXComponents } from "mdx/types";
 import { DemoMount } from "./DemoMount";
 import { LinePlot } from "./LinePlot";
 import { Icon } from "../Icon";
+import { kitColors, type KitColor } from "@/lib/colors";
 
 /** <Demo id="cube-solve" caption="..." />: a registered interactive demo, wider than the text column. */
 function Demo({ id, caption }: { id: string; caption?: string }) {
@@ -48,11 +49,26 @@ function Note({ children, title = "Worth knowing" }: { children: React.ReactNode
   );
 }
 
+/**
+ * <Results title="..." color="tomato">: a results table (Markdown, as its child) in an inked box under a title bar in
+ * the page's color. Rows whose first cell is bold are tinted: the ones to look at. Without `color` the bar stays plain.
+ */
+function Results({ title, color, children }: { title: string; color?: KitColor; children: React.ReactNode }) {
+  const c = color && kitColors[color];
+  return (
+    <figure className="results ink-box overflow-hidden bg-paper" style={{ "--results-tint": c?.tint ?? "var(--color-board)" } as React.CSSProperties}>
+      <figcaption className="border-b-[3px] border-ink bg-board px-4 py-2.5 font-display text-[1.1rem] leading-snug font-bold" style={c && { background: c.bg, color: c.on }}>{title}</figcaption>
+      {children}
+    </figure>
+  );
+}
+
 export const mdxComponents: MDXComponents = {
   Demo,
   Figure,
   Try,
   Note,
+  Results,
   LinePlot,
   table: (props) => (
     <div className="overflow-x-auto">
